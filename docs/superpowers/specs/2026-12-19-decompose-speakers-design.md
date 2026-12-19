@@ -1,7 +1,7 @@
 # decompose-speakers
 
 Date: 2026-12-19, revised the same day after a test on a real recording
-Status: waiting for the user's approval
+Status: approved 2026-12-19
 
 "My call" marks choices the author of this document made without the user deciding them.
 
@@ -36,7 +36,7 @@ a half-written file that looks finished, or a later folder run treating these ou
 
 - One file per speaker, one for the background if there is any, and the transcribed timelines.
 - The input is conversation only. People mostly take turns, so overlaps are rare.
-- NVIDIA's model is an option, and the tool may limit the number of speakers.
+- Speakers are found with NVIDIA's model only. The tool may limit the number of speakers.
 - It must run on the user's PC, which has no NVIDIA card (Intel i7-1355U, 32 GB of memory).
 - Every voice found gets a file, up to the model's maximum of 8. The user picks the ones to keep.
 - Without an NVIDIA card, speech is transcribed with Whisper large-v3-turbo.
@@ -54,13 +54,13 @@ How to tell who speaks when:
 
 | | Trade-off |
 |---|---|
-| A. sherpa-onnx | 2 new packages, direct download, no fixed speaker limit. Runs on the processor. Older speech-finding model. |
+| A. sherpa-onnx | 2 new packages, direct download, no fixed speaker limit. Runs on the processor. Has to be told the number of people. |
 | B. pyannote community-1 | 57 new packages, and the model needs a Hugging Face account. No fixed speaker limit. |
 | C. NVIDIA Nemotron 3 Diarization (picked) | 10 new packages, direct 397 MB download, up to 8 speakers. NVIDIA lists only Linux as supported. |
 
-The user asked for NVIDIA to be included and allowed a speaker limit; C was then the author's recommendation. It has since
-run well on the user's PC (see What the test showed). A and B were not run. No test was found that compares all three
-under the same conditions.
+The user picked C after a comparison on the test recording, on the user's PC. Guessing the number of people, A found 7 to 22
+voices depending on one setting, and took 58 to 175 s against 13 s for C. Told to look for 6, it was about as
+accurate as C, but the tool would have to ask for one. B was not run.
 
 Which voices get a file:
 
@@ -81,8 +81,8 @@ main speakers.
 | Find who speaks when | 13 s |
 | Transcribe with turbo (`int8`) | 7 min 15 s, while another model was downloading |
 
-- 6 voices were found. Judging by the words, they are the interviewer, the two actors interviewed, two film characters and
-  one more from the film. The interviews were kept apart well.
+- 6 voices were found for 4 people: the interviewer, Jim Carrey, Kate Winslet and a doctor in the film. Each actor's film
+  character (Joel, Clementine) came out as a separate voice. The interviews were kept apart well.
 - Mistakes were mostly in film scenes and quick exchanges: some lines matched nobody, and a few words went to the wrong
   person.
 - Speaker detection did better on the original recording (6 voices) than on the separated voices (7).
@@ -133,11 +133,11 @@ talk.mp3   6 speakers: 1 (0:08)  2 (1:18)  3 (1:34)  4 (0:15)  5 (0:20)  6 (0:05
 
 - If all 8 are used, the summary warns that there may be more people than the tool can separate, and that some may share
   a file.
-- A voice counts as a speaker only if it talks for at least 2 seconds in total, so a cough or a stray word does not
+- A voice counts as a speaker only if it talks alone for at least 2 seconds in total, so a cough or a stray word does not
   become a person. The speech of a voice that does not count is left out and included in the seconds reported (my call).
 - One speaker is fine. No speech at all is a failure with a message.
 - There is no flag for the expected number, because the model cannot use one.
-- The same actor in an interview and in a film scene may count as two people.
+- One person can come out as two speakers, as both actors did in the test. The tool does not join them; the user can.
 
 ## Running it
 
@@ -202,7 +202,8 @@ SHA-256 of the files that were tested:
 | turbo `vocabulary.json` | `c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1` |
 
 `audio-tool setup` downloads them with those values pinned. It fetches large-v3 on a PC with an NVIDIA card and turbo on
-one without (my call). If a model is missing, the run stops before any work and says to run setup (exit 2).
+one without. `audio-tool setup --whisper-model NAME` fetches another one as well, for `transcribe --whisper-model` (my
+call). If a model is missing, the run stops before any work and says to run setup (exit 2).
 
 Setup per tool, and a smaller PyTorch for PCs without a card, are separate changes and not part of this design.
 
@@ -226,6 +227,9 @@ Module names, fade and margin lengths, the loudness at which a background counts
   reported. This happened to some film lines in the test.
 - In quick exchanges a word or two can land with the wrong person.
 - NVIDIA says accuracy may drop on very long recordings, and with loud noise or strong echo.
+- Finding speakers needs more memory the longer the recording is: 1.0 GB for 5 minutes and 2.4 GB for 29 (the test
+  recording repeated 6 times, where a 7th voice appeared). At that rate 3 h 22 min would need about 12 GB. Nothing longer than
+  29 minutes was tested. Running out of memory fails that recording only.
 - Laughter and breathing may land with a speaker or be left out.
 
 ## Testing
