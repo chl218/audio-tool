@@ -1,6 +1,6 @@
 # decompose-speakers
 
-Date: 2026-12-19
+Date: 2026-12-19, revised the same day after a test on a real recording
 Status: waiting for the user's approval
 
 "My call" marks choices the author of this document made without the user deciding them.
@@ -37,6 +37,9 @@ a half-written file that looks finished, or a later folder run treating these ou
 - One file per speaker, one for the background if there is any, and the transcribed timelines.
 - The input is conversation only. People mostly take turns, so overlaps are rare.
 - NVIDIA's model is an option, and the tool may limit the number of speakers.
+- It must run on the user's PC, which has no NVIDIA card (Intel i7-1355U, 32 GB of memory).
+- Every voice found gets a file, up to the model's maximum of 8. The user picks the ones to keep.
+- Without an NVIDIA card, speech is transcribed with Whisper large-v3-turbo.
 
 ## Approaches considered
 
@@ -55,13 +58,42 @@ How to tell who speaks when:
 | B. pyannote community-1 | 57 new packages, and the model needs a Hugging Face account. No fixed speaker limit. |
 | C. NVIDIA Nemotron 3 Diarization (picked) | 10 new packages, direct 397 MB download, up to 8 speakers. NVIDIA lists only Linux as supported. |
 
-C is the author's recommendation, after the user asked for NVIDIA to be included and allowed a speaker limit. No test
-was found that compares all three under the same conditions. A is the fallback (see Build order).
+The user asked for NVIDIA to be included and allowed a speaker limit; C was then the author's recommendation. It has since
+run well on the user's PC (see What the test showed). A and B were not run. No test was found that compares all three
+under the same conditions.
+
+Which voices get a file:
+
+| | Trade-off |
+|---|---|
+| Every voice found, up to 8 (picked) | Nothing is lost, but the user may have extra files to delete. |
+| Refuse more than 4 | Would have refused the test recording. |
+| Keep the few who talk most | Would have dropped the interviewer, who spoke for 8 s, and kept a film character. |
+
+## What the test showed
+
+A 4 min 50 s interview video with film scenes cut in, run on the user's PC without a graphics card. The user expected 3
+main speakers.
+
+| Step | Time |
+|---|---|
+| Separate the voices (`htdemucs_ft-vocals`) | 4 min 21 s |
+| Find who speaks when | 13 s |
+| Transcribe with turbo (`int8`) | 7 min 15 s, while another model was downloading |
+
+- 6 voices were found. Judging by the words, they are the interviewer, the two actors interviewed, two film characters and
+  one more from the film. The interviews were kept apart well.
+- Mistakes were mostly in film scenes and quick exchanges: some lines matched nobody, and a few words went to the wrong
+  person.
+- Speaker detection did better on the original recording (6 voices) than on the separated voices (7).
+- Two people talked at once for 2.8 s in total.
+- Turbo's text was good enough to use. Whisper large-v3 was not timed here.
+- The voices were transcribed together, not speaker by speaker as designed below, so that time and quality are untested.
 
 ## What it does
 
 1. Separates the voices from everything else with the model `decompose-audio` uses.
-2. Finds who speaks when.
+2. Finds who speaks when, listening to the original recording.
 3. Cuts the voices into one file per speaker.
 4. Transcribes each speaker's file.
 
@@ -82,7 +114,8 @@ was found that compares all three under the same conditions. A is the fallback (
 
 - One subtitle file per speaker, in the original script: `talk.speaker1.<lang>.srt`.
 - Each is made from that speaker's own file, so the text matches the audio beside it (my call).
-- It uses the speech settings and caption rules of `transcribe`.
+- It uses the speech settings and caption rules of `transcribe`. With an NVIDIA card the model is Whisper large-v3, as in
+  `transcribe`; without one it is turbo.
 - The language is detected once for the whole recording, because one speaker may say too little to judge by.
   `--lang` sets it directly (my call).
 - `--timeline-start` works as in `transcribe`, with the same default of `01:00:00`. Use `0` for times that match the
@@ -91,13 +124,20 @@ was found that compares all three under the same conditions. A is the fallback (
 
 ### Speakers
 
-- At most 4 (my call). In NVIDIA's DIHARD III test, errors rose from 9.13 % with 1-4 speakers to 27.58 % with 5-9.
-- The model hears up to 8, so a fifth voice is noticed. The file then fails, nothing is written, and the message says
-  how many speakers were found and what the limit is.
+- Every voice found gets a file, up to 8, the most the model can tell apart.
+- The summary lists how long each speaker talks, so the user can see which files matter:
+
+```
+talk.mp3   6 speakers: 1 (0:08)  2 (1:18)  3 (1:34)  4 (0:15)  5 (0:20)  6 (0:05); 3 s left out
+```
+
+- If all 8 are used, the summary warns that there may be more people than the tool can separate, and that some may share
+  a file.
 - A voice counts as a speaker only if it talks for at least 2 seconds in total, so a cough or a stray word does not
   become a person. The speech of a voice that does not count is left out and included in the seconds reported (my call).
 - One speaker is fine. No speech at all is a failure with a message.
 - There is no flag for the expected number, because the model cannot use one.
+- The same actor in an interview and in a film scene may count as two people.
 
 ## Running it
 
@@ -111,12 +151,20 @@ was found that compares all three under the same conditions. A is the fallback (
 - A recording's files appear together once all are complete. If any step fails, none do (my call).
 - Recordings over 3 h 22 min are refused, the limit `decompose-audio` has.
 - Progress bars, exit codes, name collisions and one bad file not stopping the batch: as in the other tools.
-- The summary shows the number of speakers, the files written and the seconds left out. There is no report file (my call).
+- The summary shows each speaker's time, the files written and the seconds left out. There is no report file (my call).
 
 ## Later folder runs
 
-`talk.speaker1.wav` to `talk.speaker4.wav` and `talk.background.wav` are skipped by every tool's folder runs and patterns
+`talk.speaker1.wav` to `talk.speaker8.wav` and `talk.background.wav` are skipped by every tool's folder runs and patterns
 while a media file named `talk` is beside them. Naming one directly always works.
+
+## With and without an NVIDIA card
+
+- The tool uses an NVIDIA card if there is one, otherwise the processor. The summary says which (my call).
+- On the processor, expect about two and a half times the recording's length: 12 minutes for the test recording. The
+  README says so.
+- The shared separation and speech code gets the same choice, so `transcribe` and `decompose-audio` also run on PCs
+  without a card, where `transcribe` uses turbo unless `--whisper-model` names another. With a card nothing changes (my call).
 
 ## Structure
 
@@ -130,43 +178,64 @@ while a media file named `talk` is beside them. Naming one directly always works
 
 ## The model
 
-- `nvidia/Nemotron-3-Diarization`, revision `52a432672732425e4c19765b9fec9b5810e6f4ba`, licence OpenMDW 1.1. The model
-  card says it is ready for commercial use.
+Speakers: `nvidia/Nemotron-3-Diarization`, revision `52a432672732425e4c19765b9fec9b5810e6f4ba`, licence OpenMDW 1.1.
+The model card says it is ready for commercial use.
+
 - It is loaded through `transformers` (5.27.1 includes it) from the local model store, using the `safetensors` file only.
   No remote code and no network access at run time.
-- `audio-tool setup` downloads it with pinned SHA-256 values, like the others. If it is missing, the run stops before
-  any work and says to run setup (exit 2).
-- It adds 10 packages. They resolve with the project's pinned versions, but have not been installed or run.
+- It adds 10 packages. They were installed with the project's pinned versions and ran on Windows with Python 3.13.
+
+Speech without an NVIDIA card: `dropbox-dash/faster-whisper-large-v3-turbo`, revision
+`0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf`, licence MIT, 1.6 GB, run as `int8`.
+
+SHA-256 of the files that were tested:
+
+| File | SHA-256 |
+|---|---|
+| Nemotron `config.json` | `dd795ec07ffa09acf18d231aa3fa8642aa5c521760953754e02559a7413b6873` |
+| Nemotron `processor_config.json` | `91726746788a024a2f0f2f699a6c3667f0d74e6a0e9288fc44fe3018e23af68e` |
+| Nemotron `model.safetensors` | `c074d86335b3b794f8fa5edc25594558f128bdb3914d27806a3a5a2e44963cb6` |
+| turbo `config.json` | `b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e` |
+| turbo `model.bin` | `e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da` |
+| turbo `preprocessor_config.json` | `7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711` |
+| turbo `tokenizer.json` | `297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd` |
+| turbo `vocabulary.json` | `c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1` |
+
+`audio-tool setup` downloads them with those values pinned. It fetches large-v3 on a PC with an NVIDIA card and turbo on
+one without (my call). If a model is missing, the run stops before any work and says to run setup (exit 2).
+
+Setup per tool, and a smaller PyTorch for PCs without a card, are separate changes and not part of this design.
 
 ## Build order
 
-The model comes first, because the rest depends on it working:
+1. The choice between NVIDIA card and processor in the shared code, with turbo.
+2. Finding the speakers, checked against the test recording: the same 6 voices.
+3. Cutting the files, then the timelines, then the command itself.
 
-1. Run it on this Windows machine with one of the user's real recordings. Check by ear that the speakers are right, and
-   compare feeding it the original recording with feeding it the separated voices. Use the better one.
-2. If it does not run, or mixes people up, stop and bring the result to the user before switching to A.
-3. Only then build the rest.
-
-The user needs to supply that recording, ideally 2-4 people for a few minutes. It is never committed.
+The test recording stays in `samples/`, which git ignores, and is never committed.
 
 ## Left to the builder
 
 Module names, fade and margin lengths, the loudness at which a background counts, the summary layout and help wording.
-The 2-second rule may be adjusted after step 1; say so if it is.
 
 ## Known limits
 
 - Similar voices can be confused, and the tool cannot tell when that happens. The README must say to listen before
   training on the result.
-- A person who is missed entirely, or speech the model does not notice, ends up in no file.
+- A person who is missed entirely, or speech the model does not notice, ends up in no file and is not in the seconds
+  reported. This happened to some film lines in the test.
+- In quick exchanges a word or two can land with the wrong person.
 - NVIDIA says accuracy may drop on very long recordings, and with loud noise or strong echo.
 - Laughter and breathing may land with a speaker or be left out.
 
 ## Testing
 
 - Unit tests with stand-in engines: names and numbering, equal lengths, silence during overlaps, margins that stop at the
-  next speaker, the 2-second rule, 0, 1, 4 and 5 speakers, no background, turning down, skipping, `--overwrite` with fewer
+  next speaker, the 2-second rule, 0, 1, 7 and 8 speakers, no background, turning down, skipping, `--overwrite` with fewer
   speakers, a failure in each step leaving nothing behind, folder rules for all tools, help and import rules.
-- On the GPU with a real recording: the speakers match what was heard in step 1, and a second run gives the same files.
-- `transcribe` before and after the move: identical files for recordings that repeat exactly.
+- With the test recording on the processor: the same 6 voices, and a second run gives the same files. The same on an NVIDIA
+  card when one is available.
+- Choosing the device and the speech model, with and without a card.
+- `transcribe` before and after the move: identical files for recordings that repeat exactly. This needs
+  a PC with an NVIDIA card.
 - Nothing from `samples/` or any separated audio is committed.
