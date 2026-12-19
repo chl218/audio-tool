@@ -6,7 +6,7 @@ import pytest
 from audio_tool.cli import main
 from audio_tool.common import model_store
 from audio_tool.common.progress import SavedResult
-from audio_tool.decompose_song import pipeline
+from audio_tool.decompose_audio import pipeline
 
 VOCALS_MODEL = "htdemucs_ft-vocals"
 
@@ -43,7 +43,7 @@ def env(monkeypatch, tmp_path):
 
 
 def run(*args):
-    return main(["decompose-song", *args])
+    return main(["decompose-audio", *args])
 
 
 def test_flags_reach_the_run_and_no_other_model_is_needed(env):
@@ -114,7 +114,7 @@ def test_missing_ffmpeg_exits_2(env, monkeypatch, capsys):
 
 def test_no_files_exits_2_and_mentions_help(env, capsys):
     assert run() == 2
-    assert "audio-tool decompose-song --help" in capsys.readouterr().err
+    assert "audio-tool decompose-audio --help" in capsys.readouterr().err
 
 
 def test_a_missing_file_exits_2(env, capsys):

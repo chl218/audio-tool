@@ -51,7 +51,7 @@ def test_song_splits_and_adds_back(tmp_path):
     )
     torch.cuda.reset_peak_memory_stats()
     started = time.perf_counter()
-    assert main(["decompose-song", str(song)]) == 0
+    assert main(["decompose-audio", str(song)]) == 0
     took = time.perf_counter() - started
     mix, vocals, music = _read(decoded, "FLOAT"), _read(tmp_path / "song.vocals.wav"), _read(tmp_path / "song.music.wav")
     assert len(vocals) == len(music) == len(mix)
@@ -67,7 +67,7 @@ def test_song_splits_and_adds_back(tmp_path):
         assert 0.05 < np.square(stem).mean() / np.square(mix).mean() < 0.98
 
     first = [(tmp_path / n).read_bytes() for n in ("song.vocals.wav", "song.music.wav")]
-    assert main(["decompose-song", str(song), "--overwrite"]) == 0
+    assert main(["decompose-audio", str(song), "--overwrite"]) == 0
     assert [(tmp_path / n).read_bytes() for n in ("song.vocals.wav", "song.music.wav")] == first
 
 
@@ -75,10 +75,10 @@ def test_a_folder_of_songs(tmp_path, capsys):
     shutil.copy(FIRST_LOVE, tmp_path / "a.mp3")
     shutil.copy(BLUE, tmp_path / "b.mp3")
     expected = ["a.mp3", "a.music.wav", "a.vocals.wav", "b.mp3", "b.music.wav", "b.vocals.wav"]
-    assert main(["decompose-song", str(tmp_path)]) == 0
+    assert main(["decompose-audio", str(tmp_path)]) == 0
     assert _names(tmp_path) == expected
     assert "2 ok, 0 skipped" in capsys.readouterr().out
-    assert main(["decompose-song", str(tmp_path)]) == 0  # its own files are not new songs
+    assert main(["decompose-audio", str(tmp_path)]) == 0  # its own files are not new songs
     assert _names(tmp_path) == expected
     assert "0 ok, 2 skipped" in capsys.readouterr().out
 
@@ -90,5 +90,5 @@ def test_video_then_song(tmp_path):
         check=True,
     )  # fmt: skip
     assert main(["decompose-video", str(tmp_path)]) == 0
-    assert main(["decompose-song", str(tmp_path)]) == 0
+    assert main(["decompose-audio", str(tmp_path)]) == 0
     assert _names(tmp_path) == ["clip.audio.music.wav", "clip.audio.vocals.wav", "clip.audio.wav", "clip.mp4"]

@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from audio_tool.decompose_song import stems
-from audio_tool.decompose_song.stems import save_stems
+from audio_tool.decompose_audio import stems
+from audio_tool.decompose_audio.stems import save_stems
 from tones import RATE
 
 STEP = 1 / 32768

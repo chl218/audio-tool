@@ -16,7 +16,7 @@ from typing import Protocol
 from audio_tool.common import audio
 from audio_tool.common.batch import finished_file, run_batch
 from audio_tool.common.progress import SavedResult, UiLike
-from audio_tool.decompose_song.stems import save_stems
+from audio_tool.decompose_audio.stems import save_stems
 
 _RATE = 44100  # what the model works at
 # The separated vocals are a 32-bit stereo WAV, which holds 4 GB: 3 h 22 min 54 s.

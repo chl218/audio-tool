@@ -1,10 +1,10 @@
-# decompose-song
+# decompose-audio
 
 Splits a song into its vocals and its music. The vocals are meant for training voice models.
 
 ```
-audio-tool decompose-song "song.mp3"                    # song.vocals.wav and song.music.wav
-audio-tool decompose-song "C:\music\album" --out stems  # every song in a folder
+audio-tool decompose-audio "song.mp3"                    # song.vocals.wav and song.music.wav
+audio-tool decompose-audio "C:\music\album" --out stems  # every song in a folder
 ```
 
 Both files are 16-bit 44.1 kHz stereo. A 4-minute song takes about 7 seconds on an RTX 4090 Laptop. Run

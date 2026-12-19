@@ -25,7 +25,7 @@ from source during install.
 ## Setup
 
 `audio-tool setup` downloads the pinned Whisper and Demucs models, checks their SHA-256, and checks ffmpeg
-and Ollama. It downloads only what is missing, so run it again after an update. `decompose-song` has its
+and Ollama. It downloads only what is missing, so run it again after an update. `decompose-audio` has its
 own 84 MB vocals model.
 
 The models go into `%USERPROFILE%\.cache\audio-tool\models`, or into `models` inside the folder named by

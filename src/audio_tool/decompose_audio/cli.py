@@ -1,4 +1,4 @@
-"""`audio-tool decompose-song`: songs to their vocals and their music."""
+"""`audio-tool decompose-audio`: songs to their vocals and their music."""
 
 from __future__ import annotations
 
@@ -25,12 +25,12 @@ from audio_tool.common.sources import SONG_INPUTS, InputError, expand_inputs
 
 def build_parser() -> ToolParser:
     p = ToolParser(
-        prog="audio-tool decompose-song",
+        prog="audio-tool decompose-audio",
         description="Splits each song into its vocals and its music as 16-bit 44.1 kHz stereo .wav files: "
         "song.mp3 gives song.vocals.wav and song.music.wav. The vocals include every voice in the song and its reverb.",
         examples=[
-            "audio-tool decompose-song song.mp3",
-            "audio-tool decompose-song album/ --out stems",
+            "audio-tool decompose-audio song.mp3",
+            "audio-tool decompose-audio album/ --out stems",
         ],
     )
     g = p.add_argument_group(INPUT)
@@ -45,7 +45,7 @@ def build_parser() -> ToolParser:
 
 def _inputs(files: list[str]) -> list[Path]:
     if not files:
-        raise UsageError("no files given (try 'audio-tool decompose-song --help')")
+        raise UsageError("no files given (try 'audio-tool decompose-audio --help')")
     try:
         inputs = expand_inputs(files, SONG_INPUTS)
     except InputError as e:
@@ -73,7 +73,7 @@ def run(argv: list[str]) -> int:
         eprint(f"error: model '{HTDEMUCS_FT_VOCALS}' is missing; {SETUP_HINT}")
         return EXIT_USAGE
 
-    from audio_tool.decompose_song import pipeline
+    from audio_tool.decompose_audio import pipeline
 
     ui = Ui(quiet=args.quiet)
     started = time.monotonic()

@@ -245,7 +245,7 @@ def test_text_blocks_split_at_blank_lines(tmp_path):
 # ------------------------------------------------------------------ files split off another one
 
 _FOLDERS = [
-    # files in the folder, what transcribe takes, what decompose-song takes, what decompose-video takes
+    # files in the folder, what transcribe takes, what decompose-audio takes, what decompose-video takes
     ("song.mp3 song.vocals.wav song.music.wav", "song.mp3", "song.mp3", ""),
     ("clip.mp4 clip.audio.wav", "clip.mp4", "clip.audio.wav", "clip.mp4"),
     ("song.vocals.wav", "song.vocals.wav", "song.vocals.wav", ""),

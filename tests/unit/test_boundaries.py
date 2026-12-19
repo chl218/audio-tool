@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / "src" / "audio_tool"
-TOOLS = ("transcribe", "translate", "decompose_song", "decompose_video")
+TOOLS = ("transcribe", "translate", "decompose_audio", "decompose_video")
 
 
 def _imported(node: ast.AST) -> list[str]:

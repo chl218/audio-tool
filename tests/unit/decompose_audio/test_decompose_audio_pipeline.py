@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from audio_tool.decompose_song import pipeline
+from audio_tool.decompose_audio import pipeline
 from fakes import FakeUi
 from tones import sine, video, wav
 

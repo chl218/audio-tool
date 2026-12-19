@@ -33,7 +33,7 @@ The tools share no state. Files on disk are the only link between them. This ide
 
 | Term | Meaning |
 |---|---|
-| `tool` | One of the four jobs the program can do: `transcribe`, `translate`, `decompose-song` or `decompose-video`. Each tool has its own folder. |
+| `tool` | One of the four jobs the program can do: `transcribe`, `translate`, `decompose-audio` or `decompose-video`. Each tool has its own folder. |
 | `option` | A command-line argument such as `--music`. The help text and some messages call it a flag. |
 | `flag` | One entry in a report. It names a place the tool is not sure about. The type is `Flag`. |
 | `caption` | One timed piece of text in a subtitle file. The type is `Caption`. |
@@ -93,7 +93,7 @@ flowchart TB
   arch_tr["transcribe<br/>audio to subtitles"]
   arch_ro["transcribe.romanize<br/>native to Latin"]
   arch_tl["translate<br/>subtitles to English"]
-  arch_ds["decompose_song<br/>song to vocals and music"]
+  arch_ds["decompose_audio<br/>song to vocals and music"]
   arch_dv["decompose_video<br/>video to audio"]
   arch_co["common<br/>shared code"]
   arch_cli -->|starts| arch_tr
@@ -116,7 +116,7 @@ Each tool has the same shape. Its `cli` module checks the command line. Its `pip
 |---|---|---|---|
 | `transcribe` | Audio or video, and optional lyrics | Native SRT, romanized SRT and a report | ffmpeg, GPU, Whisper, and Demucs for songs |
 | `translate` | SRT, LRC or TXT | English in the same format, and a report | Ollama |
-| `decompose-song` | Audio or video | `song.vocals.wav` and `song.music.wav` | ffmpeg, GPU and Demucs |
+| `decompose-audio` | Audio or video | `song.vocals.wav` and `song.music.wav` | ffmpeg, GPU and Demucs |
 | `decompose-video` | Video | `clip.audio.wav` | ffmpeg |
 
 ## Dependencies
@@ -146,7 +146,7 @@ These are all the direct dependencies in `pyproject.toml`: 16 runtime packages a
 
 Two programs are not Python packages: ffmpeg (with ffprobe) and Ollama. The code starts ffmpeg as a process and calls Ollama over HTTP.
 
-Most modules in the next graph also import `common`. The exceptions are `transcribe.energy`, `decompose_song.stems` and `translate.ollama_client`. `cli` loads the tool modules by name with `importlib`. It also imports `translate.cli` directly for `setup`.
+Most modules in the next graph also import `common`. The exceptions are `transcribe.energy`, `decompose_audio.stems` and `translate.ollama_client`. `cli` loads the tool modules by name with `importlib`. It also imports `translate.cli` directly for `setup`.
 
 ### Internal imports between modules
 
@@ -172,15 +172,15 @@ flowchart LR
   imports_translate_translator["translate.translator"]
   imports_translate_check["translate.check"]
   imports_translate_ollama_client["translate.ollama_client"]
-  imports_decompose_song_cli["decompose_song.cli"]
-  imports_decompose_song_pipeline["decompose_song.pipeline"]
-  imports_decompose_song_stems["decompose_song.stems"]
+  imports_decompose_audio_cli["decompose_audio.cli"]
+  imports_decompose_audio_pipeline["decompose_audio.pipeline"]
+  imports_decompose_audio_stems["decompose_audio.stems"]
   imports_decompose_video_cli["decompose_video.cli"]
   imports_decompose_video_pipeline["decompose_video.pipeline"]
   imports_cli --> imports_transcribe_cli
   imports_cli --> imports_translate_cli
   imports_cli --> imports_translate_ollama_client
-  imports_cli --> imports_decompose_song_cli
+  imports_cli --> imports_decompose_audio_cli
   imports_cli --> imports_decompose_video_cli
   imports_evaluate --> imports_cli
   imports_evaluate --> imports_transcribe_romanize
@@ -208,8 +208,8 @@ flowchart LR
   imports_translate_check --> imports_translate_translator
   imports_translate_check --> imports_translate_ollama_client
   imports_translate_translator --> imports_translate_ollama_client
-  imports_decompose_song_cli --> imports_decompose_song_pipeline
-  imports_decompose_song_pipeline --> imports_decompose_song_stems
+  imports_decompose_audio_cli --> imports_decompose_audio_pipeline
+  imports_decompose_audio_pipeline --> imports_decompose_audio_stems
   imports_decompose_video_cli --> imports_decompose_video_pipeline
 ```
 
@@ -337,9 +337,9 @@ flowchart TB
 | 14 | `match_published` | [`src/audio_tool/translate/match_translation.py:187`](../../src/audio_tool/translate/match_translation.py#L187) | Finds the published line for each caption. Matches must go forward through the file. | proven (AST graph) |
 | 15 | `OllamaClient.chat_json` | [`src/audio_tool/translate/ollama_client.py:54`](../../src/audio_tool/translate/ollama_client.py#L54) | Sends one chat request to Ollama. | unverified |
 
-`audio-tool decompose-song` runs when a user wants the vocals and the music as separate files. It shows the batch runner that both decompose tools use.
+`audio-tool decompose-audio` runs when a user wants the vocals and the music as separate files. It shows the batch runner that both decompose tools use.
 
-### Workflow: audio-tool decompose-song
+### Workflow: audio-tool decompose-audio
 
 `decompose-video` uses the same `run_batch`, `finished_file` and `extract_checked`.
 
@@ -347,7 +347,7 @@ flowchart TB
 flowchart TB
   wf_decompose_main["cli.main"]
   wf_decompose_rt["cli._run_tool"]
-  wf_decompose_crun["decompose_song.cli.run"]
+  wf_decompose_crun["decompose_audio.cli.run"]
   wf_decompose_inp["_inputs"]
   wf_decompose_exp["expand_inputs"]
   wf_decompose_prun["pipeline.run"]
@@ -380,16 +380,16 @@ flowchart TB
 |---|---|---|---|---|
 | 1 | `main` | [`src/audio_tool/cli.py:166`](../../src/audio_tool/cli.py#L166) | Reads the first word and selects the tool. | entry point |
 | 2 | `_run_tool` | [`src/audio_tool/cli.py:72`](../../src/audio_tool/cli.py#L72) | Refuses options of other tools, then loads the tool module and starts it. | proven (AST graph) |
-| 3 | `run` | [`src/audio_tool/decompose_song/cli.py:64`](../../src/audio_tool/decompose_song/cli.py#L64) | Checks ffmpeg and the vocals model. Then it starts the pipeline. | unverified |
-| 4 | `_inputs` | [`src/audio_tool/decompose_song/cli.py:46`](../../src/audio_tool/decompose_song/cli.py#L46) | Turns the file arguments into input paths. Raises `UsageError` if there are none. | proven (AST graph) |
-| 5 | `run` | [`src/audio_tool/decompose_song/pipeline.py:54`](../../src/audio_tool/decompose_song/pipeline.py#L54) | Defines the work for one song and gives it to the batch runner. Closes the engine at the end. | proven (AST graph) |
+| 3 | `run` | [`src/audio_tool/decompose_audio/cli.py:64`](../../src/audio_tool/decompose_audio/cli.py#L64) | Checks ffmpeg and the vocals model. Then it starts the pipeline. | unverified |
+| 4 | `_inputs` | [`src/audio_tool/decompose_audio/cli.py:46`](../../src/audio_tool/decompose_audio/cli.py#L46) | Turns the file arguments into input paths. Raises `UsageError` if there are none. | proven (AST graph) |
+| 5 | `run` | [`src/audio_tool/decompose_audio/pipeline.py:54`](../../src/audio_tool/decompose_audio/pipeline.py#L54) | Defines the work for one song and gives it to the batch runner. Closes the engine at the end. | proven (AST graph) |
 | 6 | `expand_inputs` | [`src/audio_tool/common/sources.py:89`](../../src/audio_tool/common/sources.py#L89) | Expands files, folders and patterns. `SONG_INPUTS` sets which files the tool takes. | proven (AST graph) |
 | 7 | `run_batch` | [`src/audio_tool/common/batch.py:37`](../../src/audio_tool/common/batch.py#L37) | Calculates the output names and skips existing files. Calls the work function for each input. | proven (AST graph) |
-| 8 | `run.split` | [`src/audio_tool/decompose_song/pipeline.py:59`](../../src/audio_tool/decompose_song/pipeline.py#L59) | Does the work for one song: extract, separate and save. Refuses songs longer than 3 h 22 min. | unverified |
+| 8 | `run.split` | [`src/audio_tool/decompose_audio/pipeline.py:59`](../../src/audio_tool/decompose_audio/pipeline.py#L59) | Does the work for one song: extract, separate and save. Refuses songs longer than 3 h 22 min. | unverified |
 | 9 | `extract_checked` | [`src/audio_tool/common/audio.py:126`](../../src/audio_tool/common/audio.py#L126) | Decodes the audio with ffmpeg. Warns if the file looks damaged. | proven (AST graph) |
 | 10 | `VocalSeparator.separate` | [`src/audio_tool/common/separate.py:126`](../../src/audio_tool/common/separate.py#L126) | Checks the audio format, sets the random seed and starts the separation. | unverified |
 | 11 | `finished_file` | [`src/audio_tool/common/batch.py:14`](../../src/audio_tool/common/batch.py#L14) | Gives a temporary path next to the output. Renames it only when the work is complete. | proven (AST graph) |
-| 12 | `save_stems` | [`src/audio_tool/decompose_song/stems.py:18`](../../src/audio_tool/decompose_song/stems.py#L18) | Writes the vocals, and the song minus the vocals. Turns both down by the same gain if one is too loud. | proven (AST graph) |
+| 12 | `save_stems` | [`src/audio_tool/decompose_audio/stems.py:18`](../../src/audio_tool/decompose_audio/stems.py#L18) | Writes the vocals, and the song minus the vocals. Turns both down by the same gain if one is too loud. | proven (AST graph) |
 | 13 | `_decode` | [`src/audio_tool/common/audio.py:81`](../../src/audio_tool/common/audio.py#L81) | Starts ffmpeg with an argument list and reads its errors. | proven (AST graph) |
 | 14 | `VocalSeparator._write_vocals` | [`src/audio_tool/common/separate.py:157`](../../src/audio_tool/common/separate.py#L157) | Runs the Demucs model block by block, so that memory use does not grow. | proven (AST graph) |
 
@@ -514,7 +514,7 @@ Turns subtitles or lyrics into English with a local Ollama model.
 
 **Change here when:** you change a prompt, a model default or the use of published English.
 
-### `decompose_song` (src/audio_tool/decompose_song)
+### `decompose_audio` (src/audio_tool/decompose_audio)
 
 Splits a song into its vocals and its music.
 
@@ -600,7 +600,7 @@ Surprises:
 - `translate` reads an SRT as speech, unless you give `--music` or its lyrics are next to it.
 - `Transcriber` always loads `whisper-large-v3`. The `--whisper-model` value reaches only a check and the report. To add a model, change `engine.py` too.
 - The models run on `cuda` by default, and no option changes this. There is no CPU fallback.
-- Two Demucs models exist. `transcribe` uses `htdemucs` and `decompose-song` uses `htdemucs_ft-vocals`.
+- Two Demucs models exist. `transcribe` uses `htdemucs` and `decompose-audio` uses `htdemucs_ft-vocals`.
 - `japanese.py` imports `jaconv`, but `pyproject.toml` does not list it. It arrives with `cutlet`.
 - `finished_file` protects the WAV outputs of the decompose tools. SRT files and reports do not use it.
 

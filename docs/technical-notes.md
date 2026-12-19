@@ -48,13 +48,13 @@ torchaudio has no 2.13 Windows build, so 2.11.0+cu126 is used (audio-tool needs 
   | Model | Used by | Why |
   |---|---|---|
   | `htdemucs` (`955717e8-8726e21a.th`) | `transcribe` | its captions and thresholds were tuned with it |
-  | `htdemucs_ft-vocals` (`04573f0d-f3cf25b2.th`) | `decompose-song` | cleaner vocals; it is the one model of the `htdemucs_ft` set that makes the vocals, so the other three are not needed |
+  | `htdemucs_ft-vocals` (`04573f0d-f3cf25b2.th`) | `decompose-audio` | cleaner vocals; it is the one model of the `htdemucs_ft` set that makes the vocals, so the other three are not needed |
 
   Demucs' code is MIT licensed. No licence was found for its trained models, so check before using
   them, or a voice model trained on their output, commercially. The rights to the songs are separate again.
 - Separation streams the input in 5-minute blocks (with 10 s of context each side), and
   Demucs runs its own ~8 s chunks on the GPU, so memory does not grow with the length.
   Measured on the RTX 4090 Laptop: about 550 MB peak VRAM, 30 s of audio in about 1 s, and a
-  1 h file in about 75 s with a host peak working set of about 2.9 GB. `decompose-song` takes about 7 s
+  1 h file in about 75 s with a host peak working set of about 2.9 GB. `decompose-audio` takes about 7 s
   for a 4-minute song.
 

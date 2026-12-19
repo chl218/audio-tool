@@ -7,7 +7,7 @@ and separated vocals for training voice models.
 |---|---|
 | [`transcribe`](src/audio_tool/transcribe/README.md) | Audio or video to subtitles, in the original script and romanized |
 | [`translate`](src/audio_tool/translate/README.md) | Subtitles or lyrics to English |
-| [`decompose-song`](src/audio_tool/decompose_song/README.md) | A song to its vocals and its music |
+| [`decompose-audio`](src/audio_tool/decompose_audio/README.md) | A song to its vocals and its music |
 | [`decompose-video`](src/audio_tool/decompose_video/README.md) | A video to its audio |
 
 Everything runs on your machine. Only `audio-tool setup` downloads anything.
@@ -41,7 +41,7 @@ To update, run the first line again with `--force`, then `audio-tool setup`. Mor
 ```
 audio-tool transcribe "song.mp3" --music     # song.ja.srt and song.ja-romaji.srt
 audio-tool translate "song.ja.srt" --music   # song.ja-en.srt
-audio-tool decompose-song "song.mp3"         # song.vocals.wav and song.music.wav
+audio-tool decompose-audio "song.mp3"        # song.vocals.wav and song.music.wav
 audio-tool decompose-video "clip.mp4"        # clip.audio.wav
 ```
 

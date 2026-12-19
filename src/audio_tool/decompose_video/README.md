@@ -16,5 +16,5 @@ channels of the video's audio.
 - `may be incomplete` or `may be damaged` in the summary means the video was cut off or damaged. Its audio is
   saved as far as it could be read.
 - `clip.mp4` and `clip.mkv` would write the same file, so the second one fails with a message.
-- To split the audio of a folder of music videos, run [`decompose-song`](../decompose_song/README.md) on the
+- To split the audio of a folder of music videos, run [`decompose-audio`](../decompose_audio/README.md) on the
   same folder afterwards.

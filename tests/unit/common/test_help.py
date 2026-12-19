@@ -11,10 +11,10 @@ from rich.console import Console
 from audio_tool.cli import TOOLS, main
 from audio_tool.common.help import render_main_help, render_tool_help
 
-TOOL_NAMES = ["transcribe", "translate", "decompose-song", "decompose-video"]
+TOOL_NAMES = ["transcribe", "translate", "decompose-audio", "decompose-video"]
 FULL = ["Input (required)", "Optional input", "Processing", "Output", "Examples"]
 SHORT = ["Input (required)", "Output", "Examples"]
-BOXES = {"transcribe": FULL, "translate": FULL, "decompose-song": SHORT, "decompose-video": SHORT}
+BOXES = {"transcribe": FULL, "translate": FULL, "decompose-audio": SHORT, "decompose-video": SHORT}
 COLOUR = re.compile(r"\x1b\[[\d;]*3[0-7]")
 
 
@@ -127,7 +127,7 @@ def test_main_help_fits_a_narrow_window():
 def test_help_does_not_load_the_engines():
     code = (
         "import sys; from audio_tool.cli import main; main([]); main(['transcribe', '--help']); main(['translate', '-h']); main(['decompose-video', '-h']); "
-        "main(['decompose-song', '-h']); "
+        "main(['decompose-audio', '-h']); "
         "sys.exit(1 if {'torch', 'faster_whisper', 'demucs', 'stable_whisper'} & set(sys.modules) else 0)"
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True)

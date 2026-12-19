@@ -18,7 +18,7 @@
  "glossary": [
   {
    "term": "tool",
-   "definition": "One of the four jobs the program can do: `transcribe`, `translate`, `decompose-song` or `decompose-video`. Each tool has its own folder.",
+   "definition": "One of the four jobs the program can do: `transcribe`, `translate`, `decompose-audio` or `decompose-video`. Each tool has its own folder.",
    "avoid": [
     "sub-command",
     "subcommand"
@@ -226,7 +226,7 @@
      },
      {
       "id": "ds",
-      "label": "decompose_song<br/>song to vocals and music"
+      "label": "decompose_audio<br/>song to vocals and music"
      },
      {
       "id": "dv",
@@ -328,7 +328,7 @@
       "Ollama"
      ],
      [
-      "`decompose-song`",
+      "`decompose-audio`",
       "Audio or video",
       "`song.vocals.wav` and `song.music.wav`",
       "ffmpeg, GPU and Demucs"
@@ -453,7 +453,7 @@
    },
    {
     "type": "p",
-    "text": "Most modules in the next graph also import `common`. The exceptions are `transcribe.energy`, `decompose_song.stems` and `translate.ollama_client`. `cli` loads the tool modules by name with `importlib`. It also imports `translate.cli` directly for `setup`."
+    "text": "Most modules in the next graph also import `common`. The exceptions are `transcribe.energy`, `decompose_audio.stems` and `translate.ollama_client`. `cli` loads the tool modules by name with `importlib`. It also imports `translate.cli` directly for `setup`."
    },
    {
     "type": "graph",
@@ -533,16 +533,16 @@
       "label": "translate.ollama_client"
      },
      {
-      "id": "decompose_song_cli",
-      "label": "decompose_song.cli"
+      "id": "decompose_audio_cli",
+      "label": "decompose_audio.cli"
      },
      {
-      "id": "decompose_song_pipeline",
-      "label": "decompose_song.pipeline"
+      "id": "decompose_audio_pipeline",
+      "label": "decompose_audio.pipeline"
      },
      {
-      "id": "decompose_song_stems",
-      "label": "decompose_song.stems"
+      "id": "decompose_audio_stems",
+      "label": "decompose_audio.stems"
      },
      {
       "id": "decompose_video_cli",
@@ -568,7 +568,7 @@
      },
      {
       "from": "cli",
-      "to": "decompose_song_cli"
+      "to": "decompose_audio_cli"
      },
      {
       "from": "cli",
@@ -679,12 +679,12 @@
       "to": "translate_ollama_client"
      },
      {
-      "from": "decompose_song_cli",
-      "to": "decompose_song_pipeline"
+      "from": "decompose_audio_cli",
+      "to": "decompose_audio_pipeline"
      },
      {
-      "from": "decompose_song_pipeline",
-      "to": "decompose_song_stems"
+      "from": "decompose_audio_pipeline",
+      "to": "decompose_audio_stems"
      },
      {
       "from": "decompose_video_cli",
@@ -1180,12 +1180,12 @@
    },
    {
     "type": "p",
-    "text": "`audio-tool decompose-song` runs when a user wants the vocals and the music as separate files. It shows the batch runner that both decompose tools use."
+    "text": "`audio-tool decompose-audio` runs when a user wants the vocals and the music as separate files. It shows the batch runner that both decompose tools use."
    },
    {
     "type": "graph",
     "id": "wf_decompose",
-    "title": "Workflow: audio-tool decompose-song",
+    "title": "Workflow: audio-tool decompose-audio",
     "nodes": [
      {
       "id": "main",
@@ -1207,8 +1207,8 @@
      },
      {
       "id": "crun",
-      "label": "decompose_song.cli.run",
-      "file": "src/audio_tool/decompose_song/cli.py",
+      "label": "decompose_audio.cli.run",
+      "file": "src/audio_tool/decompose_audio/cli.py",
       "line": 64,
       "symbol": "run",
       "summary": "Checks ffmpeg and the vocals model. Then it starts the pipeline.",
@@ -1218,7 +1218,7 @@
      {
       "id": "inp",
       "label": "_inputs",
-      "file": "src/audio_tool/decompose_song/cli.py",
+      "file": "src/audio_tool/decompose_audio/cli.py",
       "line": 46,
       "symbol": "_inputs",
       "summary": "Turns the file arguments into input paths. Raises `UsageError` if there are none."
@@ -1236,7 +1236,7 @@
      {
       "id": "prun",
       "label": "pipeline.run",
-      "file": "src/audio_tool/decompose_song/pipeline.py",
+      "file": "src/audio_tool/decompose_audio/pipeline.py",
       "line": 54,
       "symbol": "run",
       "summary": "Defines the work for one song and gives it to the batch runner. Closes the engine at the end."
@@ -1254,7 +1254,7 @@
      {
       "id": "split",
       "label": "run.split",
-      "file": "src/audio_tool/decompose_song/pipeline.py",
+      "file": "src/audio_tool/decompose_audio/pipeline.py",
       "line": 59,
       "symbol": "run.split",
       "summary": "Does the work for one song: extract, separate and save. Refuses songs longer than 3 h 22 min.",
@@ -1300,7 +1300,7 @@
      {
       "id": "save",
       "label": "save_stems",
-      "file": "src/audio_tool/decompose_song/stems.py",
+      "file": "src/audio_tool/decompose_audio/stems.py",
       "line": 18,
       "symbol": "save_stems",
       "summary": "Writes the vocals, and the song minus the vocals. Turns both down by the same gain if one is too loud.",
@@ -1720,8 +1720,8 @@
    },
    {
     "type": "module",
-    "name": "decompose_song",
-    "path": "src/audio_tool/decompose_song",
+    "name": "decompose_audio",
+    "path": "src/audio_tool/decompose_audio",
     "purpose": "Splits a song into its vocals and its music.",
     "public": [
      {
@@ -1898,7 +1898,7 @@
      "`translate` reads an SRT as speech, unless you give `--music` or its lyrics are next to it.",
      "`Transcriber` always loads `whisper-large-v3`. The `--whisper-model` value reaches only a check and the report. To add a model, change `engine.py` too.",
      "The models run on `cuda` by default, and no option changes this. There is no CPU fallback.",
-     "Two Demucs models exist. `transcribe` uses `htdemucs` and `decompose-song` uses `htdemucs_ft-vocals`.",
+     "Two Demucs models exist. `transcribe` uses `htdemucs` and `decompose-audio` uses `htdemucs_ft-vocals`.",
      "`japanese.py` imports `jaconv`, but `pyproject.toml` does not list it. It arrives with `cutlet`.",
      "`finished_file` protects the WAV outputs of the decompose tools. SRT files and reports do not use it."
     ]
