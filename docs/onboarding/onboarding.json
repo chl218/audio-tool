@@ -181,7 +181,6 @@
      "Add the tool folder to PATH: `uv tool update-shell`. Then open a new terminal.",
      "Download the models (about 3 GB) and check the computer: `audio-tool setup`.",
      "Get the translation model: `ollama pull qwen3.5:9b`.",
-     "If you want to use `translate --check`, get the second model: `ollama pull gpt-oss:20b`.",
      "To update later, run the first command again with `--force`. Then run `audio-tool setup`."
     ]
    },
@@ -977,7 +976,7 @@
       "file": "src/audio_tool/translate/pipeline.py",
       "line": 337,
       "symbol": "run",
-      "summary": "Runs each file. With `--check`, it translates all files first, unloads the model, then checks all files.",
+      "summary": "Runs each file. With `--check`, it translates all files first, then checks all files.",
       "inputs": "Input paths, `TranslateOptions`, the Ollama client and the display object.",
       "outputs": "One `FileResult` per input."
      },
@@ -1067,7 +1066,7 @@
       "file": "src/audio_tool/translate/pipeline.py",
       "line": 260,
       "symbol": "_stage_check",
-      "summary": "Runs only with `--check`. A second model adds flags. It never changes the English."
+      "summary": "Runs only with `--check`. The model that translated adds flags, unless `--check-llm` names another. It never changes the English."
      },
      {
       "id": "write",
@@ -1708,7 +1707,7 @@
      },
      {
       "symbol": "check_translations",
-      "summary": "Asks a second model to check the English."
+      "summary": "Asks the model to check the English."
      },
      {
       "symbol": "OllamaClient",

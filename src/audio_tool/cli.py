@@ -104,7 +104,7 @@ def _setup(args: argparse.Namespace) -> int:
     from audio_tool.common import model_store
     from audio_tool.common.preflight import SETUP_HINT, ffmpeg_problem
     from audio_tool.translate.cli import has_model, ollama_client
-    from audio_tool.translate.config import DEFAULT_CHECK_LLM, DEFAULT_LLM, DEFAULT_OLLAMA_URL
+    from audio_tool.translate.config import DEFAULT_LLM, DEFAULT_OLLAMA_URL
     from audio_tool.translate.ollama_client import OllamaUnavailable
 
     expected = (model_store.ModelCorrupt, model_store.ModelMissing, ValueError, httpx.HTTPError, OSError)
@@ -145,10 +145,6 @@ def _setup(args: argparse.Namespace) -> int:
         else:
             eprint(f"error: Ollama does not have {DEFAULT_LLM}. Install it with: ollama pull {DEFAULT_LLM}")
             problems += 1
-        if has_model(installed, DEFAULT_CHECK_LLM):
-            print(f"ollama {DEFAULT_CHECK_LLM}: ok")
-        else:
-            print(f"notice: {DEFAULT_CHECK_LLM} is only needed for --check. Install it with: ollama pull {DEFAULT_CHECK_LLM}")
     return EXIT_USAGE if problems else EXIT_OK
 
 

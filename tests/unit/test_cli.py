@@ -169,17 +169,17 @@ def test_setup_download_failure_exit_2(monkeypatch, env, capsys):
 def test_setup_reports_missing_ollama_model(monkeypatch, env, capsys):
     monkeypatch.setattr(model_store, "verify", lambda name: [])
     monkeypatch.setattr(model_store, "download", lambda name, progress=None: None)
-    env["ollama"] = InstalledModels("gpt-oss:20b")
+    env["ollama"] = InstalledModels("other:1b")
     assert cli.main(["setup"]) == 2
     assert "ollama pull qwen3.5:9b" in capsys.readouterr().err
 
 
-def test_setup_missing_check_model_is_only_a_notice(monkeypatch, env, capsys):
+def test_setup_asks_for_one_ollama_model_only(monkeypatch, env, capsys):
     monkeypatch.setattr(model_store, "verify", lambda name: [])
     monkeypatch.setattr(model_store, "download", lambda name, progress=None: None)
     env["ollama"] = InstalledModels("qwen3.5:9b")
     assert cli.main(["setup"]) == 0
-    assert "ollama pull gpt-oss:20b" in capsys.readouterr().out
+    assert "ollama pull" not in capsys.readouterr().out
 
 
 def test_setup_ffmpeg_missing_exit_2(monkeypatch, env, capsys):

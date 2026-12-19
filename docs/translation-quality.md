@@ -1,7 +1,8 @@
 # Translation quality
 
 On the four sample songs, 36-75 % of lines keep the same meaning and emotion as the published translation.
-The target is 95 %. Where exact English matters, give a published translation with `--translation`.
+That is good enough for its purpose: a rough translation of dialogue, and of songs that have no published one.
+Where exact English matters, give a published translation with `--translation`.
 
 These numbers come from `scripts/evaluate.py`, which is for development only and needs `samples/`.
 

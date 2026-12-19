@@ -64,7 +64,7 @@ def test_every_flag_reaches_the_options(env, tmp_path):
 def test_defaults(env):
     run(env["srt"])
     opts = env["runs"][0][1]
-    assert (opts.llm, opts.check_llm, opts.lyric_marks, opts.lang) == ("qwen3.5:9b", "gpt-oss:20b", "none", None)
+    assert (opts.llm, opts.check_llm, opts.lyric_marks, opts.lang) == ("qwen3.5:9b", None, "none", None)
     assert env["urls"] == ["http://localhost:11434"]
     assert not (opts.check or opts.music or opts.overwrite)
 
@@ -146,17 +146,22 @@ def test_ollama_down_exit_2(env, capsys):
 
 
 def test_missing_model_exit_2_before_any_work(env, capsys):
-    env["ollama"] = InstalledModels("gpt-oss:20b")
+    env["ollama"] = InstalledModels("other:1b")
     assert run(env["srt"]) == 2
     assert "ollama pull qwen3.5:9b" in capsys.readouterr().err
     assert env["runs"] == []
 
 
-def test_check_model_is_needed_only_with_check(env, capsys):
+def test_check_needs_no_second_model(env):
     env["ollama"] = InstalledModels("qwen3.5:9b")
-    assert run(env["srt"]) == 0
-    assert run(env["srt"], "--check") == 2
-    assert "ollama pull gpt-oss:20b" in capsys.readouterr().err
+    assert run(env["srt"], "--check") == 0
+
+
+def test_a_named_check_model_is_needed_only_with_check(env, capsys):
+    env["ollama"] = InstalledModels("qwen3.5:9b")
+    assert run(env["srt"], "--check-llm", "b:2") == 0
+    assert run(env["srt"], "--check", "--check-llm", "b:2") == 2
+    assert "ollama pull b:2" in capsys.readouterr().err
 
 
 def test_a_model_without_a_tag_means_latest(env):

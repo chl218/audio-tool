@@ -71,8 +71,7 @@ You need Windows 11, an NVIDIA GPU with CUDA drivers, `uv`, ffmpeg, Ollama and t
 2. Add the tool folder to PATH: `uv tool update-shell`. Then open a new terminal.
 3. Download the models (about 3 GB) and check the computer: `audio-tool setup`.
 4. Get the translation model: `ollama pull qwen3.5:9b`.
-5. If you want to use `translate --check`, get the second model: `ollama pull gpt-oss:20b`.
-6. To update later, run the first command again with `--force`. Then run `audio-tool setup`.
+5. To update later, run the first command again with `--force`. Then run `audio-tool setup`.
 
 Note: `uv tool install` does not read `uv.lock`. After you change `uv.lock`, export `constraints.txt` again. The command is in `docs/install.md`.
 
@@ -324,11 +323,11 @@ flowchart TB
 | 1 | `main` | [`src/audio_tool/cli.py:166`](../../src/audio_tool/cli.py#L166) | Reads the first word and selects the tool. | entry point |
 | 2 | `_run_tool` | [`src/audio_tool/cli.py:72`](../../src/audio_tool/cli.py#L72) | Refuses options of other tools, then loads the tool module and starts it. | proven (AST graph) |
 | 3 | `run` | [`src/audio_tool/translate/cli.py:117`](../../src/audio_tool/translate/cli.py#L117) | Checks the inputs. Checks that Ollama runs and has the models. Then it starts the pipeline. | unverified |
-| 4 | `run` | [`src/audio_tool/translate/pipeline.py:337`](../../src/audio_tool/translate/pipeline.py#L337) | Runs each file. With `--check`, it translates all files first, unloads the model, then checks all files. | proven (AST graph) |
+| 4 | `run` | [`src/audio_tool/translate/pipeline.py:337`](../../src/audio_tool/translate/pipeline.py#L337) | Runs each file. With `--check`, it translates all files first, then checks all files. | proven (AST graph) |
 | 5 | `_run_stages` | [`src/audio_tool/translate/pipeline.py:304`](../../src/audio_tool/translate/pipeline.py#L304) | Runs the stages it receives. An exception fails this file only. | proven (AST graph) |
 | 6 | `_stage_read` | [`src/audio_tool/translate/pipeline.py:153`](../../src/audio_tool/translate/pipeline.py#L153) | Reads the file. Skips English inputs and finished outputs. Redoes English that Ollama did not finish. | unverified |
 | 7 | `_stage_english` | [`src/audio_tool/translate/pipeline.py:231`](../../src/audio_tool/translate/pipeline.py#L231) | Looks for published English with `find_published`. Makes the English and writes the output file. | unverified |
-| 8 | `_stage_check` | [`src/audio_tool/translate/pipeline.py:260`](../../src/audio_tool/translate/pipeline.py#L260) | Runs only with `--check`. A second model adds flags. It never changes the English. | unverified |
+| 8 | `_stage_check` | [`src/audio_tool/translate/pipeline.py:260`](../../src/audio_tool/translate/pipeline.py#L260) | Runs only with `--check`. The model that translated adds flags, unless `--check-llm` names another. It never changes the English. | unverified |
 | 9 | `_stage_write` | [`src/audio_tool/translate/pipeline.py:274`](../../src/audio_tool/translate/pipeline.py#L274) | Writes the report. Marks an unfinished file so that the next run redoes it. | unverified |
 | 10 | `read_document` | [`src/audio_tool/translate/documents.py:109`](../../src/audio_tool/translate/documents.py#L109) | Reads an SRT, LRC or TXT file. Finds the language and the mode. | proven (AST graph) |
 | 11 | `_lyric_english` | [`src/audio_tool/translate/pipeline.py:172`](../../src/audio_tool/translate/pipeline.py#L172) | Pairs published lines with lyric lines. The model translates the other lines. | proven (AST graph) |
@@ -509,7 +508,7 @@ Turns subtitles or lyrics into English with a local Ollama model.
 | `read_document` | Reads the input into a `Document`. |
 | `translate_captions` | Translates captions in groups. Its module also holds the prompts. |
 | `match_published` | Matches published English to captions. |
-| `check_translations` | Asks a second model to check the English. |
+| `check_translations` | Asks the model to check the English. |
 | `OllamaClient` | Sends the HTTP requests to Ollama. |
 
 **Change here when:** you change a prompt, a model default or the use of published English.

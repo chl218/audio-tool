@@ -7,7 +7,7 @@ result has the same format, lines and times as the input, so subtitles from anyw
 audio-tool translate "song.ja.srt" --music
 audio-tool translate "C:\music\album" --music        # every native .srt in a folder
 audio-tool translate "*.lrc"
-audio-tool translate "song.ja.srt" --check           # a second model flags doubtful lines
+audio-tool translate "song.ja.srt" --check           # also flags doubtful lines
 audio-tool translate "song.ja.srt" --music --lyric-marks notes   # ♪ line ♪
 ```
 
@@ -19,8 +19,10 @@ audio-tool translate "song.ja.srt" --music --lyric-marks notes   # ♪ line ♪
 
 The report lists every caption the tool is unsure of.
 
-It needs Ollama running with `qwen3.5:9b`, and `gpt-oss:20b` for `--check`. `--llm` and `--check-llm` pick other
-models.
+It needs Ollama running with `qwen3.5:9b`; `--llm` picks another model. `--check` uses the same one, so it can miss
+its own mistakes. `--check-llm` names a different model for a second opinion.
+
+Expect a rough translation, meant for dialogue and for songs that have no published one.
 
 ## Songs and speech
 

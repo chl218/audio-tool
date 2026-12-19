@@ -22,7 +22,7 @@ from audio_tool.common.cli_support import (
 from audio_tool.common.naming import is_generated
 from audio_tool.common.progress import Ui
 from audio_tool.common.sources import InputError, InputRules, expand_inputs, is_media
-from audio_tool.translate.config import DEFAULT_CHECK_LLM, DEFAULT_LLM, DEFAULT_OLLAMA_URL
+from audio_tool.translate.config import DEFAULT_LLM, DEFAULT_OLLAMA_URL
 from audio_tool.translate.ollama_client import OllamaClient, OllamaUnavailable
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -48,8 +48,8 @@ def build_parser() -> ToolParser:
     g.add_argument("--music", action="store_true", help="Treat an .srt as a song; .lrc and .txt always are, and so is an .srt with its lyrics beside it")
     g.add_argument("--lang", metavar="LANG", choices=["auto", "ja", "ko", "zh", "yue"], default="auto", help="Language of every input (yue is Cantonese)")
     g.add_argument("--llm", metavar="MODEL", default=DEFAULT_LLM, help="Ollama model that translates")
-    g.add_argument("--check", action="store_true", help="Flag doubtful lines in the report with a second model")
-    g.add_argument("--check-llm", metavar="MODEL", default=DEFAULT_CHECK_LLM, help="Ollama model for --check")
+    g.add_argument("--check", action="store_true", help="Flag doubtful lines in the report")
+    g.add_argument("--check-llm", metavar="MODEL", help="Ollama model for --check  [default: same as --llm]")
     g.add_argument("--ollama-url", metavar="URL", default=DEFAULT_OLLAMA_URL, help="Where Ollama runs")
     g = p.add_argument_group(OUTPUT)
     g.add_argument("--out", metavar="DIR", help="Where to write  [default: next to each input]")
@@ -132,7 +132,7 @@ def run(argv: list[str]) -> int:
     if not _is_local_url(args.ollama_url):
         eprint(f"warning: --ollama-url {args.ollama_url} is not local; your transcripts and lyrics will leave the machine.")
     client = ollama_client(args.ollama_url)
-    problem = _ollama_problem(client, args.ollama_url, [args.llm] + ([args.check_llm] if args.check else []))
+    problem = _ollama_problem(client, args.ollama_url, [args.llm] + ([args.check_llm] if args.check and args.check_llm else []))
     if problem:
         eprint(f"error: {problem}")
         return EXIT_USAGE

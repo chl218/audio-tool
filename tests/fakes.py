@@ -180,10 +180,10 @@ def texts(path: Path):
 
 
 class InstalledModels:
-    """An Ollama client that only lists models; both default models unless some are named."""
+    """An Ollama client that only lists models; the default model unless some are named."""
 
     def __init__(self, *names, down=False):
-        self.names, self.down = names or ("qwen3.5:9b", "gpt-oss:20b"), down
+        self.names, self.down = names or ("qwen3.5:9b",), down
 
     def list_models(self):
         if self.down:

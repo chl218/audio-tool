@@ -225,8 +225,20 @@ def test_check_runs_after_all_translations(tmp_path):
     a, b = srt(tmp_path, ("猫",), "a.ja.srt"), srt(tmp_path, ("傘",), "b.ja.srt")
     results = Rig(ollama).run([a, b], check=True)
     assert [r.status for r in results] == ["ok", "ok"]
-    assert ollama.events == ["translate", "translate", "unload:qwen3.5:9b", "check", "check"]
-    assert "check=gpt-oss:20b" in report(tmp_path, "a.translate-report.txt")
+    assert ollama.events == ["translate", "translate", "check", "check"]  # one model, so it stays loaded
+    assert "check=qwen3.5:9b" in report(tmp_path, "a.translate-report.txt")
+
+
+def test_check_uses_the_model_that_translated(tmp_path):
+    Rig().run([srt(tmp_path, ("猫",))], check=True, llm="a:1")
+    assert "check=a:1" in report(tmp_path)
+
+
+def test_a_second_check_model_is_loaded_after_the_first_is_unloaded(tmp_path):
+    ollama = FakeOllama()
+    Rig(ollama).run([srt(tmp_path, ("猫",))], check=True, check_llm="b:2")
+    assert ollama.events == ["translate", "unload:qwen3.5:9b", "check"]
+    assert "check=b:2" in report(tmp_path)
 
 
 def test_ollama_500_after_a_model_load_is_retried(tmp_path):

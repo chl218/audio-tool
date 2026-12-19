@@ -30,7 +30,6 @@ uv tool install . -c constraints.txt
 uv tool update-shell         # once, then open a new terminal
 audio-tool setup             # downloads the models (about 3 GB) and checks ffmpeg and Ollama
 ollama pull qwen3.5:9b
-ollama pull gpt-oss:20b      # only for translate --check
 ```
 
 To update, run the first line again with `--force`, then `audio-tool setup`. More in

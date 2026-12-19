@@ -1,7 +1,7 @@
 """End-to-end runs on the laptop: real Whisper, Demucs and Ollama over the sample songs.
 
 Needs samples/ (gitignored, copyrighted: nothing from it is copied into this file),
-CUDA and a live Ollama with qwen3.5:9b and gpt-oss:20b. Anything missing skips.
+CUDA and a live Ollama with qwen3.5:9b. Anything missing skips.
 Run with: uv run pytest -m "e2e" -v -s
 """
 
@@ -60,9 +60,8 @@ def _need_ollama() -> None:
         names = [m["name"] for m in httpx.get("http://127.0.0.1:11434/api/tags", timeout=3).json()["models"]]
     except (httpx.HTTPError, KeyError, ValueError):
         pytest.skip("Ollama is not running at 127.0.0.1:11434")
-    for model in ("qwen3.5:9b", "gpt-oss:20b"):
-        if model not in names:
-            pytest.skip(f"Ollama does not have {model}")
+    if "qwen3.5:9b" not in names:
+        pytest.skip("Ollama does not have qwen3.5:9b")
 
 
 @pytest.fixture(autouse=True)
@@ -253,7 +252,7 @@ def test_e2e_batch_folder(tmp_path, spy):
 def test_e2e_check(tmp_path):
     _run(_copy(tmp_path, FIRST_LOVE, ".mp3"), "ja", "--music", translate=("--check",))
     report = _report(tmp_path, FIRST_LOVE, "translate")
-    assert re.search(r"^Models: .*check=gpt-oss:20b", report, re.M)
+    assert re.search(r"^Models: .*check=qwen3\.5:9b", report, re.M)
     _tracks(tmp_path, FIRST_LOVE, "ja")
     _note("check", _tracks(tmp_path, FIRST_LOVE, "ja"), report)
 

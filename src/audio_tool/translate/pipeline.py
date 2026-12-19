@@ -4,8 +4,8 @@ Stages for one file: read, english, check, write. The English is written at the 
 `english` and the report at the end, so a failed check still leaves the English. An
 exception marks that file failed ("<stage>: <error>") and the run continues.
 
-With --check every file is translated first, then the translation model is unloaded, then
-every file is checked, because the two models do not fit in GPU memory together.
+With --check every file is translated first, then every file is checked. The same model does both,
+unless another is named: the first is then unloaded in between, as two may not fit in GPU memory.
 
 When Ollama stops answering, the English is written with placeholders, the file counts as
 failed, and its report lets the next run redo it, unless the English was edited since.
@@ -25,7 +25,7 @@ from audio_tool.common.progress import FileResult, Status, UiLike
 from audio_tool.common.report import write_report
 from audio_tool.common.text import has_words
 from audio_tool.translate.check import check_translations
-from audio_tool.translate.config import DEFAULT_CHECK_LLM, DEFAULT_LLM, TRANSLATION_FAILED
+from audio_tool.translate.config import DEFAULT_LLM, TRANSLATION_FAILED
 from audio_tool.translate.documents import (
     Document,
     english_captions,
@@ -58,8 +58,12 @@ class TranslateOptions:
     overwrite: bool = False
     llm: str = DEFAULT_LLM
     check: bool = False
-    check_llm: str = DEFAULT_CHECK_LLM
+    check_llm: str | None = None  # None: the model that translates
     lyric_marks: Literal["none", "notes", "italic"] = "none"
+
+    @property
+    def checker(self) -> str:
+        return self.check_llm or self.llm
 
 
 class _Retry:
@@ -265,7 +269,7 @@ def _stage_check(job: _Job, rt: _Runtime) -> None:
     if len(skip) == len(doc.captions):
         return
     job.flags += check_translations(
-        rt.chat, rt.opts.check_llm, doc.captions, job.english, skip,
+        rt.chat, rt.opts.checker, doc.captions, job.english, skip,
         lambda done, total: rt.ui.progress(job.path, done, total), doc.mode, stanza_gap=doc.stanza_gap,
     )  # fmt: skip
     job.checked = True
@@ -277,7 +281,7 @@ def _stage_write(job: _Job, rt: _Runtime) -> None:
     if job.used_llm:
         models["translate"] = opts.llm
     if job.checked:
-        models["check"] = opts.check_llm
+        models["check"] = opts.checker
     read_as = "Read as a song." if doc.music else "Read as speech (give --music if it is a song)."
     places = "Line numbers below count lyric lines." if doc.fmt == "txt" else "Times below are those in the input file."
     tracks: dict[TrackKind, list[Caption]] = {
@@ -351,10 +355,11 @@ def run(
             results.append(_finish(job, rt))
     if not opts.check:
         return results
-    try:
-        client.unload(opts.llm)
-    except OllamaUnavailable as e:
-        ui.warn(f"could not unload {opts.llm}: {e}")
+    if opts.checker != opts.llm:
+        try:
+            client.unload(opts.llm)
+        except OllamaUnavailable as e:
+            ui.warn(f"could not unload {opts.llm}: {e}")
     for job in jobs:
         _run_stages(job, rt, _CHECK + _WRITE)
     return [_finish(job, rt) for job in jobs]
