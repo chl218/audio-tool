@@ -32,3 +32,27 @@ def test_the_sample_has_six_voices(finder, sample16):
     assert len(talk) == 6
     assert sorted(round(v) for v in talk.values())[-2:] == pytest.approx([78, 94], abs=4)
     assert finder.find(sample16) == turns
+
+
+def test_every_speaker_gets_files_and_nobody_shares_a_moment(tmp_path):
+    import numpy as np
+    import soundfile as sf
+
+    from audio_tool.cli import main
+
+    assert main(["decompose-speakers", str(SAMPLE), "--timeline-start", "0", "--out", str(tmp_path), "--quiet"]) == 0
+
+    stem = SAMPLE.stem
+    speakers = [tmp_path / f"{stem}.speaker{n}.wav" for n in range(1, 7)]
+    subtitles = [tmp_path / f"{stem}.speaker{n}.en.srt" for n in range(1, 7)]
+    background = tmp_path / f"{stem}.background.wav"
+    assert sorted(tmp_path.iterdir()) == sorted([*speakers, *subtitles, background])
+
+    assert len({sf.info(str(f)).frames for f in [*speakers, background]}) == 1
+    blocks = [sf.blocks(str(f), blocksize=1 << 20, dtype="int16", always_2d=True) for f in speakers]
+    heard = np.zeros(len(speakers), bool)
+    for together in zip(*blocks, strict=True):
+        sound = np.stack([block.any(axis=1) for block in together])
+        assert sound.sum(axis=0).max() <= 1
+        heard |= sound.any(axis=1)
+    assert heard.all()
