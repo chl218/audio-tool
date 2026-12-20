@@ -1,6 +1,6 @@
 # audio-tool: onboarding guide
 
-> Generated 2026-12-18 from commit `592522431815`. Sources: specs: `docs/superpowers/specs/2026-12-16-offline-subtitle-transcriber-design.md`, `docs/superpowers/specs/2026-12-18-audio-tool-split-design.md`, `docs/superpowers/specs/2026-12-18-decompose-tools-design.md`, `docs/technical-notes.md`, `docs/translation-quality.md`, `docs/file-names.md`, `docs/install.md`, `docs/resolve.md`; code; graphify output (current).
+> Generated 2026-12-19 from commit `b93e8f2c7880`. Sources: specs: `docs/superpowers/specs/2026-12-16-offline-subtitle-transcriber-design.md`, `docs/superpowers/specs/2026-12-18-audio-tool-split-design.md`, `docs/superpowers/specs/2026-12-18-decompose-tools-design.md`, `docs/superpowers/specs/2026-12-19-decompose-speakers-design.md`, `docs/technical-notes.md`, `docs/translation-quality.md`, `docs/file-names.md`, `docs/install.md`, `docs/resolve.md`; code; graphify output older than the code (graph f95d49fa, code b93e8f2c); used as a hint only.
 
 ## Contents
 
@@ -16,7 +16,7 @@
 
 ## What the software does
 
-`audio-tool` is an offline command-line program for songs and videos. It makes subtitles in Japanese, Korean, Chinese and English. It can also split a song into vocals and music, and save the audio of a video. The user is a video editor who imports the subtitles into DaVinci Resolve. All work happens on the local computer, and only `audio-tool setup` downloads files.
+`audio-tool` is an offline command-line program that makes subtitles in Japanese, Korean, Chinese and English. It can also split a song into vocals and music, and save the audio of a video. It can split a conversation into one file per speaker. The user is a video editor who imports the subtitles into DaVinci Resolve. All work happens on the local computer, and only `audio-tool setup` downloads files.
 
 A normal run has two commands. Each command reads files and writes new files next to them.
 
@@ -33,7 +33,7 @@ The tools share no state. Files on disk are the only link between them. This ide
 
 | Term | Meaning |
 |---|---|
-| `tool` | One of the four jobs the program can do: `transcribe`, `translate`, `decompose-audio` or `decompose-video`. Each tool has its own folder. |
+| `tool` | One of the five jobs the program can do: `transcribe`, `translate`, `decompose-audio`, `decompose-speakers` or `decompose-video`. Each tool has its own folder. |
 | `option` | A command-line argument such as `--music`. The help text and some messages call it a flag. |
 | `flag` | One entry in a report. It names a place the tool is not sure about. The type is `Flag`. |
 | `caption` | One timed piece of text in a subtitle file. The type is `Caption`. |
@@ -45,6 +45,8 @@ The tools share no state. Files on disk are the only link between them. This ide
 | `song mode` | The mode for sung audio. The code calls it `music`. The other mode is `speech`. |
 | `stem` | One part of a song after separation, for example the vocals. In path code, `stem` is the file name without its extension. |
 | `separation` | The step that splits the vocals from the music. The Demucs model does this. |
+| `turn` | A time span in which one speaker talks. The Nemotron model finds the turns. |
+| `background` | The part of a conversation that is not a voice, for example music or noise. |
 | `matching file` | A file next to the input with the same base name, for example `song.lrc`. The code calls it a sidecar. |
 | `published file` | Human-made English or romanization that the user supplies. The tools prefer it to generated text. |
 | `draft` | English that the model makes first, before the code matches a published file. |
@@ -57,7 +59,7 @@ The tools share no state. Files on disk are the only link between them. This ide
 | `onset` | The time when the voice starts again after a quiet part. |
 | `alignment` | The step that finds the time of each known lyric line in the audio. |
 | `report` | A text file that lists the flags and warnings for one input. |
-| `model store` | The local folder that holds the Whisper and Demucs files. |
+| `model store` | The local folder that holds the Whisper, Demucs and Nemotron files. |
 | `manifest` | The fixed source, revision and SHA-256 values of one model. The type is `Manifest`. |
 | `kanagul` | The old name of this project. You can see it in old specs and plans. |
 
@@ -65,11 +67,11 @@ The tools share no state. Files on disk are the only link between them. This ide
 
 Not run by this guide. The commands come from `README.md` and `docs/install.md`.
 
-You need Windows 11, an NVIDIA GPU with CUDA drivers, `uv`, ffmpeg, Ollama and the Microsoft C++ Build Tools. `translate` needs only Ollama at run time. `decompose-video` needs only ffmpeg at run time.
+You need Windows 11, `uv`, ffmpeg, Ollama and the Microsoft C++ Build Tools. An NVIDIA GPU with CUDA drivers is optional, but it makes the work much faster. `translate` needs only Ollama at run time. `decompose-video` needs only ffmpeg at run time.
 
 1. Install the program: `uv tool install . -c constraints.txt`.
 2. Add the tool folder to PATH: `uv tool update-shell`. Then open a new terminal.
-3. Download the models (about 3 GB) and check the computer: `audio-tool setup`.
+3. Download the models (3.6 GB, or 2.2 GB without an NVIDIA GPU) and check the computer: `audio-tool setup`.
 4. Get the translation model: `ollama pull qwen3.5:9b`.
 5. To update later, run the first command again with `--force`. Then run `audio-tool setup`.
 
@@ -93,42 +95,47 @@ flowchart TB
   arch_ro["transcribe.romanize<br/>native to Latin"]
   arch_tl["translate<br/>subtitles to English"]
   arch_ds["decompose_audio<br/>song to vocals and music"]
+  arch_sp["decompose_speakers<br/>conversation to speakers"]
   arch_dv["decompose_video<br/>video to audio"]
   arch_co["common<br/>shared code"]
   arch_cli -->|starts| arch_tr
   arch_cli -->|starts, checks Ollama| arch_tl
   arch_cli -->|starts| arch_ds
   arch_cli -->|starts| arch_dv
+  arch_cli -->|starts| arch_sp
   arch_cli -->|parser, models| arch_co
   arch_ev -->|runs tools| arch_cli
   arch_tr -->|romanizes| arch_ro
-  arch_tr -->|ffmpeg, Demucs, files| arch_co
+  arch_tr -->|ffmpeg, Whisper, Demucs, files| arch_co
   arch_tl -->|files, report| arch_co
   arch_ds -->|batch, Demucs| arch_co
   arch_dv -->|batch, ffmpeg| arch_co
   arch_ro -->|scripts| arch_co
+  arch_sp -->|batch, Whisper, Demucs| arch_co
 ```
 
 Each tool has the same shape. Its `cli` module checks the command line. Its `pipeline` module runs the stages for each file.
 
 | Tool | Input | Output | Needs |
 |---|---|---|---|
-| `transcribe` | Audio or video, and optional lyrics | Native SRT, romanized SRT and a report | ffmpeg, GPU, Whisper, and Demucs for songs |
+| `transcribe` | Audio or video, and optional lyrics | Native SRT, romanized SRT and a report | ffmpeg, Whisper, and Demucs for songs |
 | `translate` | SRT, LRC or TXT | English in the same format, and a report | Ollama |
-| `decompose-audio` | Audio or video | `song.vocals.wav` and `song.music.wav` | ffmpeg, GPU and Demucs |
+| `decompose-audio` | Audio or video | `song.vocals.wav` and `song.music.wav` | ffmpeg and Demucs |
+| `decompose-speakers` | Audio or video | One WAV and one SRT per speaker, and `talk.background.wav` | ffmpeg, Nemotron, Demucs and Whisper |
 | `decompose-video` | Video | `clip.audio.wav` | ffmpeg |
 
 ## Dependencies
 
-These are all the direct dependencies in `pyproject.toml`: 16 runtime packages and 2 development packages.
+These are all the direct dependencies in `pyproject.toml`: 17 runtime packages and 2 development packages.
 
 | Package | Role | What it does here |
 |---|---|---|
 | `faster-whisper` | runtime | Runs the Whisper speech model and finds speech in audio. |
 | `stable-ts` | runtime | Wraps `faster-whisper`. Gives word times and aligns lyrics to audio. |
 | `demucs` | runtime | Separates vocals from music. The code uses only its model classes. |
-| `torch` | runtime | Runs Demucs on the GPU. Its DLL files also serve Whisper. |
+| `torch` | runtime | Runs Demucs and Nemotron. Finds out if an NVIDIA GPU is available. Its DLL files also serve Whisper. |
 | `torchaudio` | runtime | Demucs needs it. No module here imports it. |
+| `transformers` | runtime | Runs the Nemotron model that finds who speaks when. |
 | `numpy` | runtime | Does the math on audio samples. |
 | `soundfile` | runtime | Reads and writes WAV files in blocks. |
 | `cutlet` | runtime | Turns Japanese text into romaji. |
@@ -157,11 +164,8 @@ flowchart LR
   imports_evaluate["evaluate"]
   imports_transcribe_cli["transcribe.cli"]
   imports_transcribe_pipeline["transcribe.pipeline"]
-  imports_transcribe_engine["transcribe.engine"]
   imports_transcribe_energy["transcribe.energy"]
   imports_transcribe_guard["transcribe.guard"]
-  imports_transcribe_segment["transcribe.segment"]
-  imports_transcribe_timing["transcribe.timing"]
   imports_transcribe_romanize["transcribe.romanize"]
   imports_translate_cli["translate.cli"]
   imports_translate_pipeline["translate.pipeline"]
@@ -174,6 +178,11 @@ flowchart LR
   imports_decompose_audio_cli["decompose_audio.cli"]
   imports_decompose_audio_pipeline["decompose_audio.pipeline"]
   imports_decompose_audio_stems["decompose_audio.stems"]
+  imports_decompose_speakers_cli["decompose_speakers.cli"]
+  imports_decompose_speakers_pipeline["decompose_speakers.pipeline"]
+  imports_decompose_speakers_diarize["decompose_speakers.diarize"]
+  imports_decompose_speakers_cuts["decompose_speakers.cuts"]
+  imports_decompose_speakers_stems["decompose_speakers.stems"]
   imports_decompose_video_cli["decompose_video.cli"]
   imports_decompose_video_pipeline["decompose_video.pipeline"]
   imports_cli --> imports_transcribe_cli
@@ -185,12 +194,8 @@ flowchart LR
   imports_evaluate --> imports_transcribe_romanize
   imports_evaluate --> imports_translate_ollama_client
   imports_transcribe_cli --> imports_transcribe_pipeline
-  imports_transcribe_cli --> imports_transcribe_engine
   imports_transcribe_cli --> imports_transcribe_energy
-  imports_transcribe_pipeline --> imports_transcribe_engine
   imports_transcribe_pipeline --> imports_transcribe_guard
-  imports_transcribe_pipeline --> imports_transcribe_segment
-  imports_transcribe_pipeline --> imports_transcribe_timing
   imports_transcribe_pipeline --> imports_transcribe_romanize
   imports_translate_cli --> imports_translate_pipeline
   imports_translate_cli --> imports_translate_ollama_client
@@ -210,6 +215,14 @@ flowchart LR
   imports_decompose_audio_cli --> imports_decompose_audio_pipeline
   imports_decompose_audio_pipeline --> imports_decompose_audio_stems
   imports_decompose_video_cli --> imports_decompose_video_pipeline
+  imports_cli --> imports_decompose_speakers_cli
+  imports_decompose_speakers_cli --> imports_decompose_speakers_pipeline
+  imports_decompose_speakers_cli --> imports_decompose_speakers_diarize
+  imports_decompose_speakers_pipeline --> imports_decompose_speakers_diarize
+  imports_decompose_speakers_pipeline --> imports_decompose_speakers_cuts
+  imports_decompose_speakers_pipeline --> imports_decompose_speakers_stems
+  imports_decompose_speakers_cuts --> imports_decompose_speakers_diarize
+  imports_decompose_speakers_stems --> imports_decompose_speakers_cuts
 ```
 
 ## Workflows
@@ -259,21 +272,21 @@ flowchart TB
 
 | Step | Method | Location | What it does | Check |
 |---|---|---|---|---|
-| 1 | `main` | [`src/audio_tool/cli.py:166`](../../src/audio_tool/cli.py#L166) | Reads the first word and selects the tool. Changes a `UsageError` into exit code 2. | entry point |
-| 2 | `_run_tool` | [`src/audio_tool/cli.py:72`](../../src/audio_tool/cli.py#L72) | Refuses options of other tools, then loads the tool module and starts it. | proven (AST graph) |
-| 3 | `run` | [`src/audio_tool/transcribe/cli.py:130`](../../src/audio_tool/transcribe/cli.py#L130) | Checks the options, the inputs, ffmpeg and the model files. Then it starts the pipeline with `_build_engines`. | unverified |
-| 4 | `run` | [`src/audio_tool/transcribe/pipeline.py:582`](../../src/audio_tool/transcribe/pipeline.py#L582) | Makes one job per input and runs the jobs in order. Closes the engines at the end. | proven (AST graph) |
-| 5 | `_run_stages` | [`src/audio_tool/transcribe/pipeline.py:560`](../../src/audio_tool/transcribe/pipeline.py#L560) | Runs `prepare`, `audio`, `separate`, `native`, `roman` and `write`. An exception fails this file only. | proven (AST graph) |
-| 6 | `_stage_prepare` | [`src/audio_tool/transcribe/pipeline.py:322`](../../src/audio_tool/transcribe/pipeline.py#L322) | Skips the file if outputs exist. Finds matching files, reads the lyrics and sets song mode. | unverified |
-| 7 | `_stage_separate` | [`src/audio_tool/transcribe/pipeline.py:372`](../../src/audio_tool/transcribe/pipeline.py#L372) | Runs in song mode only. Makes a 16 kHz vocals file and measures its energy. | unverified |
-| 8 | `_stage_native` | [`src/audio_tool/transcribe/pipeline.py:441`](../../src/audio_tool/transcribe/pipeline.py#L441) | Makes the native captions and writes the native SRT. `apply_timing_rules` sets the final times. | unverified |
-| 9 | `_stage_roman` | [`src/audio_tool/transcribe/pipeline.py:474`](../../src/audio_tool/transcribe/pipeline.py#L474) | Uses published romanization where it exists. Calls `romanize` for the other lines. Writes the romanized SRT. | unverified |
-| 10 | `_stage_write` | [`src/audio_tool/transcribe/pipeline.py:514`](../../src/audio_tool/transcribe/pipeline.py#L514) | Warns about unused or old English files. Writes the report. | unverified |
-| 11 | `VocalSeparator.separate` | [`src/audio_tool/common/separate.py:126`](../../src/audio_tool/common/separate.py#L126) | Runs the Demucs model in blocks of 5 minutes and writes the vocals. | unverified |
-| 12 | `_lyric_captions` | [`src/audio_tool/transcribe/pipeline.py:384`](../../src/audio_tool/transcribe/pipeline.py#L384) | Makes one caption per lyric line. Times come from the LRC, or from `Transcriber.align`. | proven (AST graph) |
-| 13 | `_transcribed_captions` | [`src/audio_tool/transcribe/pipeline.py:408`](../../src/audio_tool/transcribe/pipeline.py#L408) | Detects the language, transcribes the audio and groups the words into captions. Runs when there are no lyrics. | proven (AST graph) |
-| 14 | `Transcriber.transcribe` | [`src/audio_tool/transcribe/engine.py:305`](../../src/audio_tool/transcribe/engine.py#L305) | Runs Whisper on the audio. | unverified |
-| 15 | `apply_guard` | [`src/audio_tool/transcribe/guard.py:33`](../../src/audio_tool/transcribe/guard.py#L33) | Drops captions where the vocals are almost silent. Adds a flag for each one. | proven (AST graph) |
+| 1 | `main` | [`src/audio_tool/cli.py:177`](../../src/audio_tool/cli.py#L177) | Reads the first word and selects the tool. Changes a `UsageError` into exit code 2. | entry point |
+| 2 | `_run_tool` | [`src/audio_tool/cli.py:74`](../../src/audio_tool/cli.py#L74) | Refuses options of other tools, then loads the tool module and starts it. | proven (code) |
+| 3 | `run` | [`src/audio_tool/transcribe/cli.py:138`](../../src/audio_tool/transcribe/cli.py#L138) | Checks the options, the inputs, ffmpeg and the model files. Then it starts the pipeline with `_build_engines`. | unverified |
+| 4 | `run` | [`src/audio_tool/transcribe/pipeline.py:587`](../../src/audio_tool/transcribe/pipeline.py#L587) | Makes one job per input and runs the jobs in order. Closes the engines at the end. | proven (code) |
+| 5 | `_run_stages` | [`src/audio_tool/transcribe/pipeline.py:565`](../../src/audio_tool/transcribe/pipeline.py#L565) | Runs `prepare`, `audio`, `separate`, `native`, `roman` and `write`. An exception fails this file only. | proven (code) |
+| 6 | `_stage_prepare` | [`src/audio_tool/transcribe/pipeline.py:327`](../../src/audio_tool/transcribe/pipeline.py#L327) | Skips the file if outputs exist. Finds matching files, reads the lyrics and sets song mode. | unverified |
+| 7 | `_stage_separate` | [`src/audio_tool/transcribe/pipeline.py:377`](../../src/audio_tool/transcribe/pipeline.py#L377) | Runs in song mode only. Makes a 16 kHz vocals file and measures its energy. | unverified |
+| 8 | `_stage_native` | [`src/audio_tool/transcribe/pipeline.py:446`](../../src/audio_tool/transcribe/pipeline.py#L446) | Makes the native captions and writes the native SRT. `apply_timing_rules` sets the final times. | unverified |
+| 9 | `_stage_roman` | [`src/audio_tool/transcribe/pipeline.py:479`](../../src/audio_tool/transcribe/pipeline.py#L479) | Uses published romanization where it exists. Calls `romanize` for the other lines. Writes the romanized SRT. | unverified |
+| 10 | `_stage_write` | [`src/audio_tool/transcribe/pipeline.py:519`](../../src/audio_tool/transcribe/pipeline.py#L519) | Warns about unused or old English files. Writes the report. | unverified |
+| 11 | `VocalSeparator.separate` | [`src/audio_tool/common/separate.py:133`](../../src/audio_tool/common/separate.py#L133) | Runs the Demucs model in blocks of 5 minutes and writes the vocals. | unverified |
+| 12 | `_lyric_captions` | [`src/audio_tool/transcribe/pipeline.py:389`](../../src/audio_tool/transcribe/pipeline.py#L389) | Makes one caption per lyric line. Times come from the LRC, or from `Transcriber.align`. | proven (code) |
+| 13 | `_transcribed_captions` | [`src/audio_tool/transcribe/pipeline.py:413`](../../src/audio_tool/transcribe/pipeline.py#L413) | Detects the language, transcribes the audio and groups the words into captions. Runs when there are no lyrics. | proven (code) |
+| 14 | `Transcriber.transcribe` | [`src/audio_tool/common/transcriber.py:317`](../../src/audio_tool/common/transcriber.py#L317) | Runs Whisper on the audio. | unverified |
+| 15 | `apply_guard` | [`src/audio_tool/transcribe/guard.py:33`](../../src/audio_tool/transcribe/guard.py#L33) | Drops captions where the vocals are almost silent. Adds a flag for each one. | proven (code) |
 
 `audio-tool translate` runs when a user wants English from an SRT, LRC or TXT file. The input can come from `transcribe` or from another source.
 
@@ -320,23 +333,23 @@ flowchart TB
 
 | Step | Method | Location | What it does | Check |
 |---|---|---|---|---|
-| 1 | `main` | [`src/audio_tool/cli.py:166`](../../src/audio_tool/cli.py#L166) | Reads the first word and selects the tool. | entry point |
-| 2 | `_run_tool` | [`src/audio_tool/cli.py:72`](../../src/audio_tool/cli.py#L72) | Refuses options of other tools, then loads the tool module and starts it. | proven (AST graph) |
+| 1 | `main` | [`src/audio_tool/cli.py:177`](../../src/audio_tool/cli.py#L177) | Reads the first word and selects the tool. | entry point |
+| 2 | `_run_tool` | [`src/audio_tool/cli.py:74`](../../src/audio_tool/cli.py#L74) | Refuses options of other tools, then loads the tool module and starts it. | proven (code) |
 | 3 | `run` | [`src/audio_tool/translate/cli.py:117`](../../src/audio_tool/translate/cli.py#L117) | Checks the inputs. Checks that Ollama runs and has the models. Then it starts the pipeline. | unverified |
-| 4 | `run` | [`src/audio_tool/translate/pipeline.py:337`](../../src/audio_tool/translate/pipeline.py#L337) | Runs each file. With `--check`, it translates all files first, then checks all files. | proven (AST graph) |
-| 5 | `_run_stages` | [`src/audio_tool/translate/pipeline.py:304`](../../src/audio_tool/translate/pipeline.py#L304) | Runs the stages it receives. An exception fails this file only. | proven (AST graph) |
-| 6 | `_stage_read` | [`src/audio_tool/translate/pipeline.py:153`](../../src/audio_tool/translate/pipeline.py#L153) | Reads the file. Skips English inputs and finished outputs. Redoes English that Ollama did not finish. | unverified |
-| 7 | `_stage_english` | [`src/audio_tool/translate/pipeline.py:231`](../../src/audio_tool/translate/pipeline.py#L231) | Looks for published English with `find_published`. Makes the English and writes the output file. | unverified |
-| 8 | `_stage_check` | [`src/audio_tool/translate/pipeline.py:260`](../../src/audio_tool/translate/pipeline.py#L260) | Runs only with `--check`. The model that translated adds flags, unless `--check-llm` names another. It never changes the English. | unverified |
-| 9 | `_stage_write` | [`src/audio_tool/translate/pipeline.py:274`](../../src/audio_tool/translate/pipeline.py#L274) | Writes the report. Marks an unfinished file so that the next run redoes it. | unverified |
-| 10 | `read_document` | [`src/audio_tool/translate/documents.py:109`](../../src/audio_tool/translate/documents.py#L109) | Reads an SRT, LRC or TXT file. Finds the language and the mode. | proven (AST graph) |
-| 11 | `_lyric_english` | [`src/audio_tool/translate/pipeline.py:172`](../../src/audio_tool/translate/pipeline.py#L172) | Pairs published lines with lyric lines. The model translates the other lines. | proven (AST graph) |
-| 12 | `_matched_english` | [`src/audio_tool/translate/pipeline.py:203`](../../src/audio_tool/translate/pipeline.py#L203) | Makes a draft of each caption, then matches the published lines to the captions. | proven (AST graph) |
-| 13 | `translate_captions` | [`src/audio_tool/translate/translator.py:266`](../../src/audio_tool/translate/translator.py#L266) | Splits captions into groups, sends them to the model and checks each reply. | proven (AST graph) |
-| 14 | `match_published` | [`src/audio_tool/translate/match_translation.py:187`](../../src/audio_tool/translate/match_translation.py#L187) | Finds the published line for each caption. Matches must go forward through the file. | proven (AST graph) |
+| 4 | `run` | [`src/audio_tool/translate/pipeline.py:341`](../../src/audio_tool/translate/pipeline.py#L341) | Runs each file. With `--check`, it translates all files first, then checks all files. | proven (code) |
+| 5 | `_run_stages` | [`src/audio_tool/translate/pipeline.py:308`](../../src/audio_tool/translate/pipeline.py#L308) | Runs the stages it receives. An exception fails this file only. | proven (code) |
+| 6 | `_stage_read` | [`src/audio_tool/translate/pipeline.py:157`](../../src/audio_tool/translate/pipeline.py#L157) | Reads the file. Skips English inputs and finished outputs. Redoes English that Ollama did not finish. | unverified |
+| 7 | `_stage_english` | [`src/audio_tool/translate/pipeline.py:235`](../../src/audio_tool/translate/pipeline.py#L235) | Looks for published English with `find_published`. Makes the English and writes the output file. | unverified |
+| 8 | `_stage_check` | [`src/audio_tool/translate/pipeline.py:264`](../../src/audio_tool/translate/pipeline.py#L264) | Runs only with `--check`. The model that translated adds flags, unless `--check-llm` names another. It never changes the English. | unverified |
+| 9 | `_stage_write` | [`src/audio_tool/translate/pipeline.py:278`](../../src/audio_tool/translate/pipeline.py#L278) | Writes the report. Marks an unfinished file so that the next run redoes it. | unverified |
+| 10 | `read_document` | [`src/audio_tool/translate/documents.py:109`](../../src/audio_tool/translate/documents.py#L109) | Reads an SRT, LRC or TXT file. Finds the language and the mode. | proven (code) |
+| 11 | `_lyric_english` | [`src/audio_tool/translate/pipeline.py:176`](../../src/audio_tool/translate/pipeline.py#L176) | Pairs published lines with lyric lines. The model translates the other lines. | proven (code) |
+| 12 | `_matched_english` | [`src/audio_tool/translate/pipeline.py:207`](../../src/audio_tool/translate/pipeline.py#L207) | Makes a draft of each caption, then matches the published lines to the captions. | proven (code) |
+| 13 | `translate_captions` | [`src/audio_tool/translate/translator.py:266`](../../src/audio_tool/translate/translator.py#L266) | Splits captions into groups, sends them to the model and checks each reply. | proven (code) |
+| 14 | `match_published` | [`src/audio_tool/translate/match_translation.py:187`](../../src/audio_tool/translate/match_translation.py#L187) | Finds the published line for each caption. Matches must go forward through the file. | proven (code) |
 | 15 | `OllamaClient.chat_json` | [`src/audio_tool/translate/ollama_client.py:54`](../../src/audio_tool/translate/ollama_client.py#L54) | Sends one chat request to Ollama. | unverified |
 
-`audio-tool decompose-audio` runs when a user wants the vocals and the music as separate files. It shows the batch runner that both decompose tools use.
+`audio-tool decompose-audio` runs when a user wants the vocals and the music as separate files. It shows the batch runner that `decompose-video` also uses. `decompose-speakers` uses `run_group_batch`, because it learns the number of outputs only during the work.
 
 ### Workflow: audio-tool decompose-audio
 
@@ -377,20 +390,20 @@ flowchart TB
 
 | Step | Method | Location | What it does | Check |
 |---|---|---|---|---|
-| 1 | `main` | [`src/audio_tool/cli.py:166`](../../src/audio_tool/cli.py#L166) | Reads the first word and selects the tool. | entry point |
-| 2 | `_run_tool` | [`src/audio_tool/cli.py:72`](../../src/audio_tool/cli.py#L72) | Refuses options of other tools, then loads the tool module and starts it. | proven (AST graph) |
-| 3 | `run` | [`src/audio_tool/decompose_audio/cli.py:64`](../../src/audio_tool/decompose_audio/cli.py#L64) | Checks ffmpeg and the vocals model. Then it starts the pipeline. | unverified |
-| 4 | `_inputs` | [`src/audio_tool/decompose_audio/cli.py:46`](../../src/audio_tool/decompose_audio/cli.py#L46) | Turns the file arguments into input paths. Raises `UsageError` if there are none. | proven (AST graph) |
-| 5 | `run` | [`src/audio_tool/decompose_audio/pipeline.py:54`](../../src/audio_tool/decompose_audio/pipeline.py#L54) | Defines the work for one song and gives it to the batch runner. Closes the engine at the end. | proven (AST graph) |
-| 6 | `expand_inputs` | [`src/audio_tool/common/sources.py:89`](../../src/audio_tool/common/sources.py#L89) | Expands files, folders and patterns. `SONG_INPUTS` sets which files the tool takes. | proven (AST graph) |
-| 7 | `run_batch` | [`src/audio_tool/common/batch.py:37`](../../src/audio_tool/common/batch.py#L37) | Calculates the output names and skips existing files. Calls the work function for each input. | proven (AST graph) |
-| 8 | `run.split` | [`src/audio_tool/decompose_audio/pipeline.py:59`](../../src/audio_tool/decompose_audio/pipeline.py#L59) | Does the work for one song: extract, separate and save. Refuses songs longer than 3 h 22 min. | unverified |
-| 9 | `extract_checked` | [`src/audio_tool/common/audio.py:126`](../../src/audio_tool/common/audio.py#L126) | Decodes the audio with ffmpeg. Warns if the file looks damaged. | proven (AST graph) |
-| 10 | `VocalSeparator.separate` | [`src/audio_tool/common/separate.py:126`](../../src/audio_tool/common/separate.py#L126) | Checks the audio format, sets the random seed and starts the separation. | unverified |
-| 11 | `finished_file` | [`src/audio_tool/common/batch.py:14`](../../src/audio_tool/common/batch.py#L14) | Gives a temporary path next to the output. Renames it only when the work is complete. | proven (AST graph) |
-| 12 | `save_stems` | [`src/audio_tool/decompose_audio/stems.py:18`](../../src/audio_tool/decompose_audio/stems.py#L18) | Writes the vocals, and the song minus the vocals. Turns both down by the same gain if one is too loud. | proven (AST graph) |
-| 13 | `_decode` | [`src/audio_tool/common/audio.py:81`](../../src/audio_tool/common/audio.py#L81) | Starts ffmpeg with an argument list and reads its errors. | proven (AST graph) |
-| 14 | `VocalSeparator._write_vocals` | [`src/audio_tool/common/separate.py:157`](../../src/audio_tool/common/separate.py#L157) | Runs the Demucs model block by block, so that memory use does not grow. | proven (AST graph) |
+| 1 | `main` | [`src/audio_tool/cli.py:177`](../../src/audio_tool/cli.py#L177) | Reads the first word and selects the tool. | entry point |
+| 2 | `_run_tool` | [`src/audio_tool/cli.py:74`](../../src/audio_tool/cli.py#L74) | Refuses options of other tools, then loads the tool module and starts it. | proven (code) |
+| 3 | `run` | [`src/audio_tool/decompose_audio/cli.py:65`](../../src/audio_tool/decompose_audio/cli.py#L65) | Checks ffmpeg and the vocals model. Then it starts the pipeline. | unverified |
+| 4 | `_inputs` | [`src/audio_tool/decompose_audio/cli.py:47`](../../src/audio_tool/decompose_audio/cli.py#L47) | Turns the file arguments into input paths. Raises `UsageError` if there are none. | proven (code) |
+| 5 | `run` | [`src/audio_tool/decompose_audio/pipeline.py:24`](../../src/audio_tool/decompose_audio/pipeline.py#L24) | Defines the work for one song and gives it to the batch runner. Closes the engine at the end. | proven (code) |
+| 6 | `expand_inputs` | [`src/audio_tool/common/sources.py:93`](../../src/audio_tool/common/sources.py#L93) | Expands files, folders and patterns. `SONG_INPUTS` sets which files the tool takes. | proven (code) |
+| 7 | `run_batch` | [`src/audio_tool/common/batch.py:43`](../../src/audio_tool/common/batch.py#L43) | Calculates the output names and skips existing files. Calls the work function for each input. | proven (code) |
+| 8 | `run.split` | [`src/audio_tool/decompose_audio/pipeline.py:29`](../../src/audio_tool/decompose_audio/pipeline.py#L29) | Does the work for one song: extract, separate and save. Refuses songs longer than 3 h 22 min. | unverified |
+| 9 | `extract_checked` | [`src/audio_tool/common/audio.py:129`](../../src/audio_tool/common/audio.py#L129) | Decodes the audio with ffmpeg. Warns if the file looks damaged. | proven (code) |
+| 10 | `VocalSeparator.separate` | [`src/audio_tool/common/separate.py:133`](../../src/audio_tool/common/separate.py#L133) | Checks the audio format, sets the random seed and starts the separation. | unverified |
+| 11 | `finished_file` | [`src/audio_tool/common/batch.py:20`](../../src/audio_tool/common/batch.py#L20) | Gives a temporary path next to the output. Renames it only when the work is complete. | proven (code) |
+| 12 | `save_stems` | [`src/audio_tool/decompose_audio/stems.py:18`](../../src/audio_tool/decompose_audio/stems.py#L18) | Writes the vocals, and the song minus the vocals. Turns both down by the same gain if one is too loud. | proven (code) |
+| 13 | `_decode` | [`src/audio_tool/common/audio.py:84`](../../src/audio_tool/common/audio.py#L84) | Starts ffmpeg with an argument list and reads its errors. | proven (code) |
+| 14 | `VocalSeparator._write_vocals` | [`src/audio_tool/common/separate.py:164`](../../src/audio_tool/common/separate.py#L164) | Runs the Demucs model block by block, so that memory use does not grow. | proven (code) |
 
 `audio-tool setup` runs once after the installation and again after an update. It is the only command that downloads models.
 
@@ -428,17 +441,17 @@ flowchart TB
 
 | Step | Method | Location | What it does | Check |
 |---|---|---|---|---|
-| 1 | `main` | [`src/audio_tool/cli.py:166`](../../src/audio_tool/cli.py#L166) | Reads the first word. The word `setup` starts this workflow. | entry point |
-| 2 | `_setup` | [`src/audio_tool/cli.py:101`](../../src/audio_tool/cli.py#L101) | Checks ffmpeg, each model and Ollama. Counts the problems and returns exit code 2 if there are any. | proven (AST graph) |
-| 3 | `ffmpeg_problem` | [`src/audio_tool/common/preflight.py:20`](../../src/audio_tool/common/preflight.py#L20) | Checks that `ffmpeg` and `ffprobe` are on PATH. | proven (AST graph) |
-| 4 | `verify` | [`src/audio_tool/common/model_store.py:91`](../../src/audio_tool/common/model_store.py#L91) | Compares each model file with its SHA-256 value. | proven (AST graph) |
-| 5 | `download` | [`src/audio_tool/common/model_store.py:141`](../../src/audio_tool/common/model_store.py#L141) | Gets one model, then verifies it. Deletes files that do not match. | proven (AST graph) |
-| 6 | `ollama_client` | [`src/audio_tool/translate/cli.py:95`](../../src/audio_tool/translate/cli.py#L95) | Makes the Ollama client. | proven (AST graph) |
+| 1 | `main` | [`src/audio_tool/cli.py:177`](../../src/audio_tool/cli.py#L177) | Reads the first word. The word `setup` starts this workflow. | entry point |
+| 2 | `_setup` | [`src/audio_tool/cli.py:114`](../../src/audio_tool/cli.py#L114) | Checks ffmpeg, each model and Ollama. Counts the problems and returns exit code 2 if there are any. | proven (code) |
+| 3 | `ffmpeg_problem` | [`src/audio_tool/common/preflight.py:41`](../../src/audio_tool/common/preflight.py#L41) | Checks that `ffmpeg` and `ffprobe` are on PATH. | proven (code) |
+| 4 | `verify` | [`src/audio_tool/common/model_store.py:115`](../../src/audio_tool/common/model_store.py#L115) | Compares each model file with its SHA-256 value. | proven (code) |
+| 5 | `download` | [`src/audio_tool/common/model_store.py:165`](../../src/audio_tool/common/model_store.py#L165) | Gets one model, then verifies it. Deletes files that do not match. | proven (code) |
+| 6 | `ollama_client` | [`src/audio_tool/translate/cli.py:95`](../../src/audio_tool/translate/cli.py#L95) | Makes the Ollama client. | proven (code) |
 | 7 | `OllamaClient.list_models` | [`src/audio_tool/translate/ollama_client.py:46`](../../src/audio_tool/translate/ollama_client.py#L46) | Asks Ollama for its installed models. | proven (code) |
-| 8 | `has_model` | [`src/audio_tool/translate/cli.py:99`](../../src/audio_tool/translate/cli.py#L99) | Checks if one model name is in the list. | proven (AST graph) |
-| 9 | `_sha256` | [`src/audio_tool/common/model_store.py:83`](../../src/audio_tool/common/model_store.py#L83) | Calculates the SHA-256 of one file in pieces of 1 MB. | proven (AST graph) |
-| 10 | `_snapshot_download` | [`src/audio_tool/common/model_store.py:108`](../../src/audio_tool/common/model_store.py#L108) | Downloads the Whisper files from Hugging Face at a fixed revision. | proven (AST graph) |
-| 11 | `_download_url` | [`src/audio_tool/common/model_store.py:114`](../../src/audio_tool/common/model_store.py#L114) | Downloads one Demucs file over HTTPS. Renames it only if the SHA-256 is correct. | proven (AST graph) |
+| 8 | `has_model` | [`src/audio_tool/translate/cli.py:99`](../../src/audio_tool/translate/cli.py#L99) | Checks if one model name is in the list. | proven (code) |
+| 9 | `_sha256` | [`src/audio_tool/common/model_store.py:107`](../../src/audio_tool/common/model_store.py#L107) | Calculates the SHA-256 of one file in pieces of 1 MB. | proven (code) |
+| 10 | `_snapshot_download` | [`src/audio_tool/common/model_store.py:132`](../../src/audio_tool/common/model_store.py#L132) | Downloads the Whisper files from Hugging Face at a fixed revision. | proven (code) |
+| 11 | `_download_url` | [`src/audio_tool/common/model_store.py:138`](../../src/audio_tool/common/model_store.py#L138) | Downloads one Demucs file over HTTPS. Renames it only if the SHA-256 is correct. | proven (code) |
 
 ## Module reference
 
@@ -462,10 +475,10 @@ Holds the code that more than one tool uses. It never imports a tool.
 |---|---|
 | `Caption` | Holds the start, end and text of one caption. Most modules use it. |
 | `expand_inputs` | Turns files, folders and patterns into input paths. |
-| `find_sidecars` | Finds the matching files of an input. |
 | `write_report` | Writes the report of one input. |
-| `run_batch` | Runs one job per file for the decompose tools. |
 | `VocalSeparator` | Holds the Demucs model. |
+| `Transcriber` | Holds the Whisper model. Detects the language, transcribes and aligns. |
+| `run_group_batch` | Runs one job per file when the number of outputs is not known before the work. |
 
 **Change here when:** you change something that two or more tools need.
 
@@ -477,9 +490,6 @@ Turns audio or video into native and romanized subtitles.
 |---|---|
 | `pipeline.run` | Runs the six stages for each file. |
 | `Engines` | Holds the factories for the models, so that tests can use fakes. |
-| `Transcriber` | Holds the Whisper model. Detects the language, transcribes and aligns. |
-| `group_words` | Groups words into captions. |
-| `apply_timing_rules` | Sets the final caption times. |
 | `apply_guard` | Drops captions over silence. |
 
 **Change here when:** you change how captions get their text or their times.
@@ -520,10 +530,22 @@ Splits a song into its vocals and its music.
 | Symbol | What it does |
 |---|---|
 | `pipeline.run` | Extracts, separates and saves each song. |
-| `Separator` | Describes the methods that a separation model must have. |
 | `save_stems` | Writes the two output files. |
 
 **Change here when:** you change the separation model or the output format.
+
+### `decompose_speakers` (src/audio_tool/decompose_speakers)
+
+Splits a conversation into one audio file and one subtitle file per speaker.
+
+| Symbol | What it does |
+|---|---|
+| `pipeline.run` | Runs the stages for each recording. |
+| `SpeakerFinder` | Holds the Nemotron model. Returns the turns of each speaker. |
+| `plan_cuts` | Selects the parts where one speaker talks alone. It uses no audio and no model. |
+| `save_speakers` | Writes the WAV file of each speaker and the background. |
+
+**Change here when:** you change how the program finds speakers or cuts their audio.
 
 ### `decompose_video` (src/audio_tool/decompose_video)
 
@@ -558,9 +580,11 @@ The `common` package has many small modules. This table shows where to look.
 | `text.py`, `scripts.py` | Line wrapping, text comparison and language detection from text. |
 | `pairing.py`, `naming.py` | Line pairing by native text, and the rules for file names. |
 | `audio.py` | The ffmpeg and ffprobe calls. |
-| `separate.py`, `gpu.py` | The Demucs model and the search path for CUDA DLL files. |
+| `gpu.py` | The choice between GPU and processor, and the search path for CUDA DLL files. |
+| `segment.py`, `timing.py` | The rules that turn words into captions and set their times. |
+| `separate.py`, `transcriber.py` | The Demucs model and the Whisper model. |
 | `model_store.py`, `preflight.py` | The model manifests and downloads, and the checks before a run. |
-| `batch.py` | The batch runner and safe file writing for the decompose tools. |
+| `batch.py`, `pcm.py` | The batch runners, safe file writing and 16-bit samples for the decompose tools. |
 | `progress.py`, `report.py` | The terminal display and the report file. |
 | `cli_support.py`, `help.py` | Exit codes, the argument parser and the help screens. |
 | `config.py` | Shared constants and the model folder. |
@@ -597,11 +621,11 @@ Surprises:
 - `transcribe` adds 01:00:00 to all SRT times, because a Resolve timeline starts there. Use `--timeline-start 0` for times from zero.
 - The report of `transcribe` uses times relative to the audio, without that offset.
 - `translate` reads an SRT as speech, unless you give `--music` or its lyrics are next to it.
-- `Transcriber` always loads `whisper-large-v3`. The `--whisper-model` value reaches only a check and the report. To add a model, change `engine.py` too.
-- The models run on `cuda` by default, and no option changes this. There is no CPU fallback.
-- Two Demucs models exist. `transcribe` uses `htdemucs` and `decompose-audio` uses `htdemucs_ft-vocals`.
+- The default Whisper model is `large-v3` with an NVIDIA GPU and `large-v3-turbo` without one. `default_whisper` in `common/transcriber.py` decides this.
+- `pick_device` in `common/gpu.py` selects the NVIDIA GPU, or the processor if there is none. No option changes this.
+- Two Demucs models exist. `transcribe` uses `htdemucs` and the decompose tools use `htdemucs_ft-vocals`.
 - `japanese.py` imports `jaconv`, but `pyproject.toml` does not list it. It arrives with `cutlet`.
-- `finished_file` protects the WAV outputs of the decompose tools. SRT files and reports do not use it.
+- `finished_file` protects the WAV outputs of `decompose-audio` and `decompose-video`. `run_group_batch` protects all outputs of `decompose-speakers`. The other tools write their files directly.
 
 ## Spec drift and open questions
 
@@ -616,10 +640,9 @@ The 2026-12-16 spec uses the old name `kanagul`. Its header says that a newer sp
 | 2026-12-18 split spec, "Layout" | The ffmpeg, GPU, model store and separation code is in `transcribe/`. | It is in `common/`. The decompose spec explains this move. |
 | `progress.py`, text of `UiLike` | With two phases, all `file_start` calls come first. | `translate --check` calls `file_start` before it translates each file. |
 | `progress.py`, first lines | The `UiLike` protocol is in `pipeline.py`. | It is in `progress.py`. |
-| `src/audio_tool/__init__.py` and `pyproject.toml` | The program makes subtitles and translations. | It also has two decompose tools. |
+| `src/audio_tool/__init__.py` and `pyproject.toml` | The program makes subtitles and translations. | It also has three decompose tools. |
 
 Open questions:
 
-- Is `--whisper-model` for later use? Today it accepts only `large-v3`.
-- `MAX_EARLY_S` in `transcribe/config.py` has no use in the code. Only a comment in `timing.py` names it.
+- `MAX_EARLY_S` in `common/config.py` has no use in the code. Only a comment in `timing.py` names it.
 - `README.md` and `docs/install.md` do not say how to set up a development copy or run the tests.
