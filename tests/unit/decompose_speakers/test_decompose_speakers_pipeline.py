@@ -319,3 +319,29 @@ def test_progress_for_each_stage(talk):
         seen = [(done, total) for name, done, total in ui.progressed if name == stage]
         assert [d for d, _ in seen] == sorted(d for d, _ in seen)
         assert seen[-1] == (pytest.approx(8.0), pytest.approx(8.0))
+
+
+# ------------------------------------------------------------------ joining
+
+
+def test_joined_speakers_share_a_file_and_the_old_ones_go(talk):
+    three = [Turn(0.5, 3.0, 0), Turn(3.2, 5.4, 1), Turn(5.6, 7.9, 2)]
+    _run([talk], finder=Finder(three))
+    assert (talk.parent / "talk.speaker3.wav").exists()
+    [r] = _run([talk], finder=Finder(three), overwrite=True, join=({1, 3},))
+    assert r.status == "ok" and sorted(p.name for p in r.written) == TWO_FILES
+    assert "2 speakers: 1 (0:05)  2 (0:02); joined 1+3 of 3" in r.message
+    assert not (talk.parent / "talk.speaker3.wav").exists()
+
+
+def test_joining_a_speaker_that_was_not_found_fails_before_the_slow_steps(talk):
+    separator = Separator()
+    [r] = _run([talk], separator=separator, join=({1, 3},))
+    assert r.status == "failed" and "talk.wav: no speaker 3 to join; 2 were found" in r.message
+    assert separator.made == 0
+
+
+def test_joining_keeps_the_warning_that_all_voices_are_used(talk):
+    eight = [Turn(0, 2.5, 0), Turn(3, 5.5, 1), *(Turn(6 + n / 4, 6.2 + n / 4, n) for n in range(2, 8))]
+    [r] = _run([talk], finder=Finder(eight), join=({1, 2},))
+    assert "all 8 voices used" in r.message

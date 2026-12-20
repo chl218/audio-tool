@@ -137,11 +137,16 @@ talk.mp3   6 speakers: 1 (0:08)  2 (1:18)  3 (1:34)  4 (0:15)  5 (0:20)  6 (0:05
   become a person. The speech of a voice that does not count is left out and included in the seconds reported (my call).
 - One speaker is fine. No speech at all is a failure with a message.
 - There is no flag for the expected number, because the model cannot use one.
-- One person can come out as two speakers, as both actors did in the test. The tool does not join them; the user can.
+- One person can come out as two speakers, as both actors did in the test. The user says which speakers are the same person,
+  with the numbers of a run without joining: `--join 2+5 --join 3+4` (added after the user's check: the test recording has
+  4 people). It takes one recording at a time.
+- The tool does not join voices or limit their number by itself. Tried on the test recording by giving the model two voices
+  back to back: it heard Joel and Jim Carrey as one (0.83 and 0.85 of 1), but not Clementine and Kate Winslet (0.05 and 0.02).
+  Clementine scored closer to the interviewer (0.25 and 0.07), so a limit of 4 could have mixed two people.
 
 ## Running it
 
-- Flags: `--lang`, `--timeline-start`, `--out DIR`, `--overwrite`, `--quiet`, `--help`.
+- Flags: `--lang`, `--join`, `--timeline-start`, `--out DIR`, `--overwrite`, `--quiet`, `--help`.
 - Input: audio or video files, patterns or folders. In a folder it takes audio files only, as `decompose-audio` does
   (my call).
 - If any of a recording's outputs exist, it is skipped. The number of speakers is not known beforehand, so a missing

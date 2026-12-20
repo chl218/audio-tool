@@ -56,14 +56,14 @@ def run(*args):
 
 def test_the_flags():
     flags = {f for a in cli.build_parser()._actions for f in a.option_strings if f.startswith("--")}
-    assert flags == {"--lang", "--timeline-start", "--out", "--overwrite", "--quiet", "--help"}
+    assert flags == {"--lang", "--join", "--timeline-start", "--out", "--overwrite", "--quiet", "--help"}
 
 
 def test_defaults(env):
     assert run("talk.mp3") == 0
     [(inputs, opts)] = env["calls"]
     assert inputs == ["talk.mp3"]
-    assert opts == pipeline.Options(lang=None, timeline_start_s=3600.0, out=None, overwrite=False)
+    assert opts == pipeline.Options(lang=None, timeline_start_s=3600.0, out=None, overwrite=False, join=())
 
 
 def test_flags_reach_the_run(env):
@@ -81,6 +81,13 @@ def test_flags_reach_the_run(env):
         (["nope.mp3"], "nope.mp3"),
         (["empty"], "no audio files"),
         (["talk.mp3", "--lang", "fr"], "--lang"),
+        (["talk.mp3", "--join", "2"], "--join: '2'"),
+        (["talk.mp3", "--join", "2+x"], "--join: '2+x'"),
+        (["talk.mp3", "--join", "0+2"], "--join: '0+2'"),
+        (["talk.mp3", "--join", "2+9"], "--join: '2+9'"),
+        (["talk.mp3", "--join", "2+2"], "speaker 2 is named twice"),
+        (["talk.mp3", "--join", "2+5", "--join", "5+6"], "speaker 5 is named twice"),
+        (["talk.mp3", "talks", "--join", "2+5"], "one recording at a time"),
         (["talk.mp3", "--music"], "--music is a transcribe flag"),
     ],
 )
@@ -89,6 +96,17 @@ def test_a_wrong_command_line_exits_2(env, monkeypatch, tmp_path, capsys, args, 
     (tmp_path / "empty").mkdir()
     assert run(*args) == 2
     assert message in capsys.readouterr().err and env["calls"] == []
+
+
+def test_join_reaches_the_run(env):
+    assert run("talk.mp3", "--join", "2+5", "--join", "3+4+6") == 0
+    assert env["calls"][0][1].join == (frozenset({2, 5}), frozenset({3, 4, 6}))
+
+
+def test_help_shows_no_empty_default(capsys):
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["--help"])
+    assert "[]" not in capsys.readouterr().out
 
 
 def test_a_folder_takes_recordings_only(env):

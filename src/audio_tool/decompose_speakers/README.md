@@ -24,6 +24,21 @@ The audio files are 16-bit 44.1 kHz stereo and as long as the recording, so a ti
 A speaker's file is silent while that person is not talking. Each file takes about 10 MB per minute of the
 recording, however little the person says.
 
+## When one person comes out as two
+
+The tool separates voices, not people. An actor in an interview and in a film scene can sound like two people to it. Above,
+speaker 5 is speaker 2 in a film scene, and speaker 4 is speaker 3. Say so and run it again:
+
+```
+audio-tool decompose-speakers "talk.mp3" --overwrite --join 2+5 --join 3+4
+
+talk.mp3   4 speakers: 1 (0:06)  2 (1:36)  3 (1:48)  4 (0:05); joined 2+5 and 3+4 of 6
+```
+
+- Use the numbers from a run without `--join`. The joined speakers are then numbered again.
+- It works for one recording at a time, because each has its own numbers.
+- Listen to the files first. Joining two different people puts both in one file.
+
 ## Before you train on the result
 
 - **Listen to the files first.** Similar voices can be confused, and the tool cannot tell when that happens. In quick
@@ -31,8 +46,7 @@ recording, however little the person says.
 - Use `--timeline-start 0`. By default every subtitle time starts at `01:00:00`, for a DaVinci Resolve timeline.
 - **Check the subtitles too.** When someone stops and speaks again much later, the first word of the later turn can
   appear at the end of the earlier one.
-- One person can come out as two speakers, for example an actor in an interview and in a film scene. The tool does not
-  join them.
+- Check whether one person came out as two speakers, and join them as shown above.
 - Laughter and breathing may land with a speaker or be left out.
 - No licence was found for the trained model that separates the voices. Check before using the output commercially. See
   [technical notes](../../../docs/technical-notes.md#vocal-separation).

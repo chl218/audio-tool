@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import math
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, replace
 
 from audio_tool.decompose_speakers.diarize import Turn
 
@@ -79,9 +80,8 @@ def _joined(spans: list[Span]) -> list[Span]:
     return out
 
 
-def plan_cuts(turns: list[Turn], length_s: float) -> Cuts:
-    """Who gets a file and what is in it, for a recording of `length_s` seconds."""
-    pieces = _pieces(turns, length_s)
+def _speakers(pieces: list[_Piece]) -> tuple[list[int], dict[int, float]]:
+    """The voices that count as speakers, in the order they first speak, and how long each voice talks alone."""
     talk: defaultdict[int, float] = defaultdict(float)
     for start, end, voices in pieces:
         if len(voices) == 1:
@@ -90,7 +90,25 @@ def plan_cuts(turns: list[Turn], length_s: float) -> Cuts:
     for start, _, voices in pieces:
         for voice in sorted(voices):
             first.setdefault(voice, start)
-    counted = [v for v in sorted(first, key=lambda v: first[v]) if talk[v] >= MIN_TALK_S - _ROUNDING_S]
+    return [v for v in sorted(first, key=lambda v: first[v]) if talk[v] >= MIN_TALK_S - _ROUNDING_S], talk
+
+
+def join_voices(turns: list[Turn], length_s: float, groups: Sequence[Collection[int]]) -> list[Turn]:
+    """The turns with each group of speakers made one voice. Numbers are those `plan_cuts` gives without joining."""
+    speakers, _ = _speakers(_pieces(turns, length_s))
+    same: dict[int, int] = {}  # voice -> the voice it becomes
+    for group in groups:
+        for number in sorted(group):
+            if number > len(speakers):
+                raise ValueError(f"no speaker {number} to join; {len(speakers)} were found")
+            same[speakers[number - 1]] = speakers[min(group) - 1]
+    return [replace(t, speaker=same.get(t.speaker, t.speaker)) for t in turns]
+
+
+def plan_cuts(turns: list[Turn], length_s: float) -> Cuts:
+    """Who gets a file and what is in it, for a recording of `length_s` seconds."""
+    pieces = _pieces(turns, length_s)
+    counted, talk = _speakers(pieces)
     spans = _alone(pieces, length_s)
     speech = sum(end - start for start, end, _ in pieces)
     return Cuts(

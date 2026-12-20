@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 from pathlib import Path
 
@@ -26,7 +27,7 @@ from audio_tool.common.separate import HTDEMUCS_FT_VOCALS
 from audio_tool.common.sources import SONG_INPUTS, InputError, expand_inputs
 from audio_tool.common.srt import parse_timeline_start
 from audio_tool.common.transcriber import default_whisper
-from audio_tool.decompose_speakers.diarize import NEMOTRON
+from audio_tool.decompose_speakers.diarize import MAX_SPEAKERS, NEMOTRON
 
 _RAN_ON = {"cuda": "Ran on the NVIDIA card.", "cpu": "Ran on the processor (no NVIDIA card found)."}
 
@@ -42,12 +43,14 @@ def build_parser() -> ToolParser:
             "audio-tool decompose-speakers talk.mp3",
             "audio-tool decompose-speakers talks/ --lang ja --out speakers",
             "audio-tool decompose-speakers talk.mp3 --timeline-start 0",
+            "audio-tool decompose-speakers talk.mp3 --overwrite --join 2+5 --join 3+4",
         ],
     )
     g = p.add_argument_group(INPUT)
     g.add_argument("files", nargs="*", help="Recordings, patterns such as *.mp3, or folders (their audio files; name a video directly)")
     g = p.add_argument_group(PROCESSING)
     g.add_argument("--lang", metavar="LANG", choices=["auto", "ja", "ko", "zh", "yue", "en"], default="auto", help="Language of every input (yue is Cantonese)")
+    g.add_argument("--join", metavar="N+N", action="append", help="Speakers that are the same person, by their numbers from a run without --join. Repeat for more people")
     g = p.add_argument_group(OUTPUT)
     g.add_argument("--out", metavar="DIR", help="Where to write  [default: next to each input]")
     g.add_argument("--overwrite", action="store_true", help="Make everything again and replace the files of an earlier run, instead of skipping that input")
@@ -55,6 +58,19 @@ def build_parser() -> ToolParser:
     g.add_argument("--quiet", action="store_true", help="Hide progress bars; keep warnings and errors")
     p.add_help_flag(g)
     return p
+
+
+def _join(values: list[str]) -> tuple[frozenset[int], ...]:
+    groups = []
+    for value in values:
+        if not re.fullmatch(rf"[1-{MAX_SPEAKERS}](\+[1-{MAX_SPEAKERS}])+", value):
+            raise UsageError(f"--join: '{value}' is not a list of speaker numbers such as 2+5 (1 to {MAX_SPEAKERS})")
+        groups.append([int(n) for n in value.split("+")])
+    named = [n for group in groups for n in group]
+    for n in named:
+        if named.count(n) > 1:
+            raise UsageError(f"--join: speaker {n} is named twice; put everyone who is the same person in one --join")
+    return tuple(frozenset(g) for g in groups)
 
 
 def _inputs(files: list[str]) -> list[Path]:
@@ -96,7 +112,10 @@ def run(argv: list[str]) -> int:
         timeline_start = parse_timeline_start(args.timeline_start)
     except ValueError as e:
         raise UsageError(f"--timeline-start: {e}") from e
+    join = _join(args.join or [])
     inputs = _inputs(args.files)
+    if join and len(inputs) > 1:
+        raise UsageError("--join takes one recording at a time, as each numbers its own speakers")
 
     os.environ["HF_HUB_OFFLINE"] = "1"  # only setup may use the network
     problem = ffmpeg_problem()
@@ -117,6 +136,7 @@ def run(argv: list[str]) -> int:
         timeline_start_s=timeline_start,
         out=Path(args.out) if args.out else None,
         overwrite=args.overwrite,
+        join=join,
     )
     ui = Ui(quiet=args.quiet)
     started = time.monotonic()

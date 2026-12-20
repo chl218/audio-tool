@@ -6,8 +6,10 @@ import pytest
 
 from audio_tool.common import gpu
 from audio_tool.common.audio import extract_audio
+from audio_tool.decompose_speakers.cuts import join_voices, plan_cuts
 
 SAMPLE = Path(__file__).resolve().parents[2] / "samples" / "conversationSample1.audio.wav"
+LENGTH_S = 289.6
 
 pytestmark = [pytest.mark.e2e, pytest.mark.skipif(not SAMPLE.is_file(), reason="samples/ is not in git")]
 
@@ -32,6 +34,12 @@ def test_the_sample_has_six_voices(finder, sample16):
     assert len(talk) == 6
     assert sorted(round(v) for v in talk.values())[-2:] == pytest.approx([78, 94], abs=4)
     assert finder.find(sample16) == turns
+
+
+def test_joining_each_actor_with_their_film_character_leaves_four_people(finder, sample16):
+    turns = finder.find(sample16)
+    cuts = plan_cuts(join_voices(turns, LENGTH_S, [{2, 5}, {3, 4}]), LENGTH_S)
+    assert [round(s.talk_s) for s in cuts.speakers] == pytest.approx([6, 96, 108, 5], abs=4)
 
 
 def test_every_speaker_gets_files_and_nobody_shares_a_moment(tmp_path):

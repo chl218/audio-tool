@@ -1,6 +1,6 @@
 import pytest
 
-from audio_tool.decompose_speakers.cuts import Cuts, plan_cuts
+from audio_tool.decompose_speakers.cuts import Cuts, join_voices, plan_cuts
 from audio_tool.decompose_speakers.diarize import Turn as T
 
 
@@ -75,3 +75,33 @@ def test_turns_past_the_end_are_ignored():
 
 def test_no_speech():
     assert plan_cuts([], 20.0) == Cuts([], 0, 0)
+
+
+# ------------------------------------------------------------------ joining voices that are one person
+
+# In the order they first speak: voice 4 is speaker 1, 7 is 2 and 2 is 3. Voice 5 says too little to be one.
+VOICES = [T(1, 4, 4), T(4.5, 5, 5), T(6, 9, 7), T(10, 13, 2), T(14, 16, 4)]
+
+
+def test_joined_voices_become_one_speaker():
+    cuts = plan_cuts(join_voices(VOICES, 20.0, [{1, 3}]), 20.0)
+    assert [s.talk_s for s in cuts.speakers] == pytest.approx([8, 3])
+    assert cuts.left_out_s == pytest.approx(0.5)
+
+
+def test_two_groups_are_joined_and_renumbered():
+    turns = [T(1, 4, 0), T(5, 8, 1), T(9, 12, 2), T(13, 17, 3)]
+    cuts = plan_cuts(join_voices(turns, 20.0, [{2, 4}, {1, 3}]), 20.0)
+    assert [s.talk_s for s in cuts.speakers] == pytest.approx([6, 7])
+
+
+def test_voices_of_one_person_do_not_silence_each_other():
+    turns = [T(1, 5, 0), T(4, 8, 1)]
+    cuts = plan_cuts(join_voices(turns, 20.0, [{1, 2}]), 20.0)
+    [only] = cuts.speakers
+    assert only.talk_s == pytest.approx(7) and cuts.left_out_s == pytest.approx(0)
+
+
+def test_a_number_that_was_not_found():
+    with pytest.raises(ValueError, match="no speaker 4 to join; 3 were found"):
+        join_voices(VOICES, 20.0, [{1, 4}])

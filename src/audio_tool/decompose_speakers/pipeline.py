@@ -9,7 +9,7 @@ without speech fails in seconds. The models come in through `Engines`, so tests 
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -24,7 +24,7 @@ from audio_tool.common.srt import write_srt
 from audio_tool.common.text import normalize_native, wrap_text
 from audio_tool.common.timing import apply_timing_rules
 from audio_tool.common.transcriber import Transcript
-from audio_tool.decompose_speakers.cuts import MIN_TALK_S, Cuts, plan_cuts
+from audio_tool.decompose_speakers.cuts import MIN_TALK_S, Cuts, join_voices, plan_cuts
 from audio_tool.decompose_speakers.diarize import MAX_SPEAKERS, Turn
 from audio_tool.decompose_speakers.stems import save_speakers
 
@@ -58,6 +58,7 @@ class Options:
     timeline_start_s: float  # added to the subtitle times
     out: Path | None
     overwrite: bool
+    join: tuple[Collection[int], ...] = ()  # speaker numbers that are one person, as found without joining
 
 
 # ------------------------------------------------------------------ names and messages
@@ -92,6 +93,10 @@ def _speakers_note(cuts: Cuts) -> str:
     count = len(cuts.speakers)
     times = "  ".join(f"{n} ({_clock(s.talk_s)})" for n, s in enumerate(cuts.speakers, start=1))
     return f"{count} speaker{'s' if count > 1 else ''}: {times}"
+
+
+def _joined_note(groups: tuple[Collection[int], ...], found: int) -> str:
+    return f"joined {' and '.join('+'.join(map(str, sorted(g))) for g in groups)} of {found}" if groups else ""
 
 
 def _no_words_note(numbers: list[int]) -> str:
@@ -141,7 +146,11 @@ def run(inputs: list[Path], opts: Options, engines: Engines, ui: UiLike) -> list
             turns = engine("finder", engines.finder).find(mix16)
             if not turns:
                 raise audio.MediaError(f"{media.name}: no speech found")
-            cuts = plan_cuts(turns, length)
+            found = plan_cuts(turns, length)
+            try:
+                cuts = plan_cuts(join_voices(turns, length, opts.join), length) if opts.join else found
+            except ValueError as e:
+                raise audio.MediaError(f"{media.name}: {e}") from e
             if not cuts.speakers:
                 raise audio.MediaError(f"{media.name}: nobody speaks alone for {MIN_TALK_S:.0f} seconds")
 
@@ -169,8 +178,9 @@ def run(inputs: list[Path], opts: Options, engines: Engines, ui: UiLike) -> list
 
         notes = [
             _speakers_note(cuts),
+            _joined_note(opts.join, len(found.speakers)),
             f"{cuts.left_out_s:.0f} s left out" if cuts.left_out_s >= 0.5 else "",
-            f"all {MAX_SPEAKERS} voices used; more people may share a file" if cuts.voices >= MAX_SPEAKERS else "",
+            f"all {MAX_SPEAKERS} voices used; more people may share a file" if found.voices >= MAX_SPEAKERS else "",
             _no_words_note(wordless),
             damage,
             audio.turned_down(saved.gain),
