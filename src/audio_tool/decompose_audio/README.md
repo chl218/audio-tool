@@ -7,7 +7,8 @@ audio-tool decompose-audio "song.mp3"                    # song.vocals.wav and s
 audio-tool decompose-audio "C:\music\album" --out stems  # every song in a folder
 ```
 
-Both files are 16-bit 44.1 kHz stereo. A 4-minute song takes about 7 seconds on an RTX 4090 Laptop. Run
+Both files are 16-bit 44.1 kHz stereo. A 4-minute song takes about 7 seconds on an RTX 4090 Laptop.
+Without an NVIDIA card the processor does the work: on an Intel i9-14900HX, a 7½-minute song took 2½ minutes. Run
 `audio-tool setup` once first, for the 84 MB vocals model.
 
 ## Before you train on the result
@@ -30,4 +31,5 @@ Both files are 16-bit 44.1 kHz stereo. A 4-minute song takes about 7 seconds on 
   [`decompose-video`](../decompose_video/README.md) on the folder first.
 - The files it writes are not taken for new songs while `song.mp3` is beside them. Naming a file directly
   always works.
+- To split a conversation into its speakers, use [`decompose-speakers`](../decompose_speakers/README.md).
 - `song.mp3` and `song.flac` would write the same files, so the second one fails with a message.

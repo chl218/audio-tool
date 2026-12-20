@@ -1,20 +1,23 @@
 # audio-tool
 
 Offline command-line tools for songs and videos: subtitles in Japanese, Korean, Chinese and English,
-and separated vocals for training voice models.
+and separated vocals and speakers for training voice models.
 
 | Tool | What it does |
 |---|---|
 | [`transcribe`](src/audio_tool/transcribe/README.md) | Audio or video to subtitles, in the original script and romanized |
 | [`translate`](src/audio_tool/translate/README.md) | Subtitles or lyrics to English |
 | [`decompose-audio`](src/audio_tool/decompose_audio/README.md) | A song to its vocals and its music |
+| [`decompose-speakers`](src/audio_tool/decompose_speakers/README.md) | A conversation to one audio file and one subtitle file per speaker |
 | [`decompose-video`](src/audio_tool/decompose_video/README.md) | A video to its audio |
 
 Everything runs on your machine. Only `audio-tool setup` downloads anything.
 
 ## Requirements
 
-- Windows 11 and an NVIDIA GPU with CUDA drivers (developed on an RTX 4090 Laptop, 16 GB)
+- Windows 11
+- Optional, but much faster: an NVIDIA card with CUDA drivers (developed on an RTX 4090 Laptop, 16 GB). Without
+  one, the processor does the work, and speech is recognised with the smaller Whisper large-v3-turbo
 - [uv](https://docs.astral.sh/uv/)
 - ffmpeg and ffprobe on PATH (`winget install Gyan.FFmpeg`)
 - [Ollama](https://ollama.com), for `translate`
@@ -28,7 +31,7 @@ Once installed, `translate` alone needs only Ollama, and `decompose-video` only 
 ```
 uv tool install . -c constraints.txt
 uv tool update-shell         # once, then open a new terminal
-audio-tool setup             # downloads the models (about 3 GB) and checks ffmpeg and Ollama
+audio-tool setup             # downloads the models (about 3.6 GB, or 2.2 GB without a card) and checks ffmpeg and Ollama
 ollama pull qwen3.5:9b
 ```
 
@@ -41,6 +44,7 @@ To update, run the first line again with `--force`, then `audio-tool setup`. Mor
 audio-tool transcribe "song.mp3" --music     # song.ja.srt and song.ja-romaji.srt
 audio-tool translate "song.ja.srt" --music   # song.ja-en.srt
 audio-tool decompose-audio "song.mp3"        # song.vocals.wav and song.music.wav
+audio-tool decompose-speakers "talk.mp3"     # talk.speaker1.wav, talk.speaker1.en.srt, ... and talk.background.wav
 audio-tool decompose-video "clip.mp4"        # clip.audio.wav
 ```
 

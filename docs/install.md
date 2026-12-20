@@ -24,11 +24,26 @@ from source during install.
 
 ## Setup
 
-`audio-tool setup` downloads the pinned Whisper and Demucs models, checks their SHA-256, and checks ffmpeg
-and Ollama. It downloads only what is missing, so run it again after an update. `decompose-audio` has its
-own 84 MB vocals model.
+`audio-tool setup` downloads the pinned models, checks their SHA-256, and checks ffmpeg and Ollama. It downloads
+only what is missing, so run it again after an update.
+
+| Model | Size | Used by |
+|---|---|---|
+| Whisper large-v3 | 3.1 GB | `transcribe` and `decompose-speakers`, with an NVIDIA card |
+| Whisper large-v3-turbo | 1.6 GB | the same two, without one |
+| `htdemucs` | 84 MB | `transcribe`, for songs |
+| `htdemucs_ft-vocals` | 84 MB | `decompose-audio` and `decompose-speakers` |
+| Nemotron 3 Diarization | 397 MB | `decompose-speakers` |
+
+Only the Whisper model that suits the PC is downloaded. To use the other one with
+`transcribe --whisper-model large-v3`, get it first:
+
+```
+audio-tool setup --whisper-model large-v3
+```
 
 The models go into `%USERPROFILE%\.cache\audio-tool\models`, or into `models` inside the folder named by
-`AUDIO_TOOL_HOME`. `audio-tool setup --verify` checks the files again and downloads nothing.
+`AUDIO_TOOL_HOME`. `audio-tool setup --verify` checks the files again and downloads
+nothing.
 
 Keep ffmpeg updated (`winget upgrade Gyan.FFmpeg`); old builds mis-read some containers.

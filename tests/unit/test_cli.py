@@ -46,7 +46,7 @@ def test_words_after_two_dashes_are_files_not_flags(capsys):
     assert "translate flag" not in err and "--llm" in err
 
 
-@pytest.mark.parametrize("tool", ["transcribe", "translate", "decompose-audio", "decompose-video"])
+@pytest.mark.parametrize("tool", ["transcribe", "translate", "decompose-audio", "decompose-speakers", "decompose-video"])
 def test_unknown_flag_exits_2(tool, capsys):
     assert main([tool, "x", "--nope"]) == 2
     assert "--nope" in capsys.readouterr().err
@@ -57,14 +57,14 @@ def test_unknown_first_word_lists_the_tools(first, capsys):
     assert main([first, "x"]) == 2
     err = capsys.readouterr().err
     assert f"'{first}' is not a tool" in err
-    assert all(word in err for word in ("transcribe", "translate", "decompose-audio", "decompose-video", "setup", "audio-tool --help"))
+    assert all(word in err for word in ("transcribe", "translate", "decompose-audio", "decompose-speakers", "decompose-video", "setup", "audio-tool --help"))
 
 
 @pytest.mark.parametrize("argv", [[], ["--help"], ["-h"]])
 def test_top_help_lists_the_tools(argv, capsys):
     assert main(argv) == 0
     out = capsys.readouterr().out
-    assert all(word in out for word in ("transcribe", "translate", "decompose-audio", "decompose-video", "setup"))
+    assert all(word in out for word in ("transcribe", "translate", "decompose-audio", "decompose-speakers", "decompose-video", "setup"))
 
 
 @pytest.mark.parametrize(
@@ -75,6 +75,7 @@ def test_top_help_lists_the_tools(argv, capsys):
         ("translate", "--translation --music --lang --llm --check --check-llm --ollama-url --out --overwrite "
                       "--lyric-marks --quiet"),
         ("decompose-audio", "--out --overwrite --quiet"),
+        ("decompose-speakers", "--lang --timeline-start --out --overwrite --quiet"),
         ("decompose-video", "--out --overwrite --quiet"),
         ("setup", "--verify --whisper-model"),
     ],
@@ -85,7 +86,7 @@ def test_tool_help_lists_its_flags(tool, flags, capsys):
     assert [f for f in flags.split() if f not in out] == []
 
 
-@pytest.mark.parametrize("module", ["cli", "transcribe.cli", "translate.cli", "translate.pipeline", "decompose_video.cli", "decompose_video.pipeline", "decompose_audio.cli", "decompose_audio.pipeline", "decompose_speakers.diarize"])
+@pytest.mark.parametrize("module", ["cli", "transcribe.cli", "translate.cli", "translate.pipeline", "decompose_video.cli", "decompose_video.pipeline", "decompose_audio.cli", "decompose_audio.pipeline", "decompose_speakers.cli", "decompose_speakers.pipeline", "decompose_speakers.diarize"])
 def test_importing_does_not_load_the_engines(module):
     code = (
         f"import sys, audio_tool.{module}; "

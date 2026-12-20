@@ -250,6 +250,10 @@ _FOLDERS = [
     ("clip.mp4 clip.audio.wav", "clip.mp4", "clip.audio.wav", "clip.mp4"),
     ("song.vocals.wav", "song.vocals.wav", "song.vocals.wav", ""),
     ("SONG.MP3 song.Vocals.WAV", "SONG.MP3", "SONG.MP3", ""),
+    ("talk.mp3 talk.speaker1.wav talk.Speaker8.wav talk.background.wav", "talk.mp3", "talk.mp3", ""),
+    ("talk.mp3 talk.speaker9.wav talk.speaker.wav", "talk.mp3 talk.speaker.wav talk.speaker9.wav", "talk.mp3 talk.speaker.wav talk.speaker9.wav", ""),
+    ("talk.speaker1.wav", "talk.speaker1.wav", "talk.speaker1.wav", ""),
+    ("clip.mp4 clip.audio.wav clip.audio.speaker1.wav clip.audio.background.wav", "clip.mp4", "clip.audio.wav", "clip.mp4"),
     ("a.mp3 b.music.wav", "a.mp3 b.music.wav", "a.mp3 b.music.wav", ""),
     ("talk.mp3 talk.audio.wav", "talk.audio.wav talk.mp3", "talk.audio.wav talk.mp3", ""),  # no video: not split off
     (
@@ -298,3 +302,18 @@ def test_is_split_off_looks_only_for_the_kinds_asked(tmp_path):
     assert is_split_off(tmp_path / "clip.vocals.wav", ("vocals", "music"))
     assert not is_split_off(tmp_path / "clip.vocals.mp3")  # the tools write only .wav
     assert not is_split_off(tmp_path / "clip.mp4")
+
+
+def test_a_speaker_file_can_be_named(tmp_path):
+    for name in ("talk.mp3", "talk.speaker1.wav"):
+        (tmp_path / name).write_bytes(b"x")
+    for rules in (MEDIA_INPUTS, SONG_INPUTS):
+        assert [p.name for p in expand_inputs([str(tmp_path / "talk.speaker1.wav")], rules)] == ["talk.speaker1.wav"]
+
+
+def test_every_audio_file_decompose_speakers_writes_is_known_as_split_off(tmp_path):
+    from audio_tool.decompose_speakers.pipeline import output_names
+
+    talk = tmp_path / "talk.mp3"
+    talk.write_bytes(b"x")
+    assert all(is_split_off(tmp_path / name) for name in output_names(talk) if name.endswith(".wav"))

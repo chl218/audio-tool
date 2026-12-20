@@ -24,6 +24,23 @@ the vocals that Demucs isolates, and a guard drops text that Whisper reports ove
   - `g2pk2` 0.0.3: not offline. It downloads the NLTK `cmudict` corpus on import and
     pip-installs `python-mecab-ko` the first time it is used.
 
+## Card or processor
+
+`common/gpu.py` asks PyTorch once whether it can use an NVIDIA card. Every model then runs there, or else on the
+processor. Whisper runs large-v3 in `float16` on the card, and large-v3-turbo in `int8` on the processor
+([`dropbox-dash/faster-whisper-large-v3-turbo`](https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo), MIT).
+
+## Finding speakers
+
+- **Model:** [`nvidia/Nemotron-3-Diarization`](https://huggingface.co/nvidia/Nemotron-3-Diarization), licence OpenMDW
+  1.1; its model card says it is ready for commercial use. It is loaded through `transformers` from the pinned
+  `safetensors` file, without remote code and without the network. NVIDIA lists only Linux as supported; it was tested here
+  on Windows 11.
+- It listens to the original recording, not the separated voices. On the test recording that found the voices better
+  (6 voices instead of 7).
+- On that recording the card and the processor gave exactly the same turns.
+- `decompose_speakers/diarize.py` is the only file that knows the model, so another one can take its place.
+
 ## PyTorch build
 
 torch 2.13.0+cu126 from the PyTorch cu126 index (CUDA 12.x, so CTranslate2 finds the cuBLAS 12 and
@@ -48,7 +65,7 @@ torchaudio has no 2.13 Windows build, so 2.11.0+cu126 is used (audio-tool needs 
   | Model | Used by | Why |
   |---|---|---|
   | `htdemucs` (`955717e8-8726e21a.th`) | `transcribe` | its captions and thresholds were tuned with it |
-  | `htdemucs_ft-vocals` (`04573f0d-f3cf25b2.th`) | `decompose-audio` | cleaner vocals; it is the one model of the `htdemucs_ft` set that makes the vocals, so the other three are not needed |
+  | `htdemucs_ft-vocals` (`04573f0d-f3cf25b2.th`) | `decompose-audio`, `decompose-speakers` | cleaner vocals; it is the one model of the `htdemucs_ft` set that makes the vocals, so the other three are not needed |
 
   Demucs' code is MIT licensed. No licence was found for its trained models, so check before using
   them, or a voice model trained on their output, commercially. The rights to the songs are separate again.

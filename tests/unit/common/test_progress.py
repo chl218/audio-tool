@@ -166,3 +166,8 @@ def test_save_stage_has_a_label(capsys):
     ui.stage(Path("a.mp3"), "save")
     ui.close()
     assert "done: save files" in capsys.readouterr().err
+
+
+def test_saved_summary_ends_with_the_note(capsys):
+    Ui(quiet=True).saved_summary([SavedResult(Path("b.mp3"), "ok", [])], 5.0, "Ran on the NVIDIA card.")
+    assert "Total time 5s. Ran on the NVIDIA card.\n" in capsys.readouterr().out

@@ -19,6 +19,10 @@ MEDIA_EXTS = AUDIO_EXTS | VIDEO_EXTS
 
 _GLOB_CHARS = set("*?[")
 
+# What decompose-speakers writes: up to 8 speakers, the most its model can tell apart, and the background.
+_SPEAKER_KINDS = (*(f"speaker{n}" for n in range(1, 9)), "background")
+_SONG_KINDS = ("vocals", "music", *_SPEAKER_KINDS)
+
 
 class InputError(Exception):
     """An input path does not exist or matches nothing."""
@@ -39,7 +43,7 @@ def is_media(p: Path) -> bool:
     return p.is_file() and p.suffix.lower() in MEDIA_EXTS
 
 
-def is_split_off(path: Path, kinds: Collection[str] = ("vocals", "music", "audio")) -> bool:
+def is_split_off(path: Path, kinds: Collection[str] = (*_SONG_KINDS, "audio")) -> bool:
     """`<name>.<kind>.wav`, as the decompose tools write it, with the file it came from beside it.
 
     Only a video has its audio split off, so `<name>.audio.wav` needs a video beside it.
@@ -69,8 +73,8 @@ def _media_input(p: Path) -> bool:
 
 
 def _song_input(p: Path) -> bool:
-    # A video's extracted audio is a song like any other; only this tool's own files are left out.
-    return p.suffix.lower() in AUDIO_EXTS and not is_split_off(p, ("vocals", "music"))
+    # A video's extracted audio is a recording like any other; only what was split off one is left out.
+    return p.suffix.lower() in AUDIO_EXTS and not is_split_off(p, _SONG_KINDS)
 
 
 def _video_input(p: Path) -> bool:

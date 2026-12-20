@@ -35,6 +35,8 @@ If `song.lrc` or `song.txt` is next to `song.mp3`, its lyrics become the caption
 - `--lang yue`: ask for Cantonese explicitly. Detection can label Cantonese speech as Mandarin, and sung
   Cantonese is often written in standard Chinese. `--cantonese-style jyutping` gives Jyutping instead of Yale.
 - `--lang ja`, `ko` or `en`: skips language detection, which helps with mixed-language or very short audio.
+- `--whisper-model`: the speech model is `large-v3` with an NVIDIA card and `large-v3-turbo` without one. To use the
+  other one, get it first with `audio-tool setup --whisper-model NAME`.
 - `--timeline-start`: every SRT time starts at `01:00:00` to match a DaVinci Resolve timeline. Use `0` for
   zero-based times. See [Resolve](../../../docs/resolve.md).
 
@@ -47,5 +49,5 @@ If `song.lrc` or `song.txt` is next to `song.mp3`, its lyrics become the caption
   text taken from an `.lrc`.
 - If you transcribe again with `--overwrite`, an English track from before is out of date. `transcribe` says so
   and leaves it alone; `audio-tool translate --overwrite` refreshes it.
-- In a folder, `song.vocals.wav` and `song.music.wav` are left out while `song.mp3` is beside them, and
-  `clip.audio.wav` while its video is. Naming a file directly always works.
+- In a folder, `song.vocals.wav`, `song.music.wav`, `song.background.wav` and `song.speaker1.wav` to `song.speaker8.wav`
+  are left out while `song.mp3` is beside them, and `clip.audio.wav` while its video is. Naming a file directly always works.

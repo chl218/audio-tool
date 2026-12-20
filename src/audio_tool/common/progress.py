@@ -198,21 +198,23 @@ class Ui:
             )
         self._print_summary(table, results, elapsed_s)
 
-    def saved_summary(self, results: list[SavedResult], elapsed_s: float) -> None:
+    def saved_summary(self, results: list[SavedResult], elapsed_s: float, note: str = "") -> None:
         self.close()
         table = Table(show_lines=False)
         for column in ("File", "Written", "Status"):
             table.add_column(column, overflow="fold")
         for r in results:
             table.add_row(Text(r.media.name), Text("\n".join(p.name for p in r.written) or "-"), _status(r))
-        self._print_summary(table, results, elapsed_s)
+        self._print_summary(table, results, elapsed_s, note)
 
-    def _print_summary(self, table: Table, results: Sequence[FileResult | SavedResult], elapsed_s: float) -> None:
+    def _print_summary(
+        self, table: Table, results: Sequence[FileResult | SavedResult], elapsed_s: float, note: str = ""
+    ) -> None:
         self._out.print(table)
         failed = sum(r.status == "failed" for r in results)
         skipped = sum(r.status == "skipped" for r in results)
         self._out.print(
             f"{len(results)} file(s): {len(results) - failed - skipped} ok, {skipped} skipped, "
-            f"{failed} failed. Total time {format_elapsed(elapsed_s)}.",
+            f"{failed} failed. Total time {format_elapsed(elapsed_s)}." + (f" {note}" if note else ""),
             markup=False,
         )

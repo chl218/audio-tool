@@ -35,6 +35,7 @@ TOOLS = (
     Tool("transcribe", "Audio or video to native and romanized subtitles", "audio_tool.transcribe.cli"),
     Tool("translate", "Subtitles or lyrics (.srt .lrc .txt) to English", "audio_tool.translate.cli"),
     Tool("decompose-audio", "Song to its vocals and its music as .wav", "audio_tool.decompose_audio.cli"),
+    Tool("decompose-speakers", "Conversation to one .wav and .srt per speaker", "audio_tool.decompose_speakers.cli"),
     Tool("decompose-video", "Video to its audio as a .wav", "audio_tool.decompose_video.cli"),
 )
 _SETUP = ("setup", "Download the models and check ffmpeg and Ollama")
