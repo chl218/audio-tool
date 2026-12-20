@@ -56,7 +56,7 @@ class UiLike(Protocol):
 
     For each file, in order: `file_start(media, index, total)` (1-based index), then
     `stage(media, name)` as each stage begins (names: prepare, audio, separate,
-    native, roman, english, check, write, save), `progress(media, done, total)` for long
+    native, roman, english, check, write, save, speakers, speech), `progress(media, done, total)` for long
     stages (transcription seconds, translation batches), and finally
     `file_finish(result)`. In phased mode all `file_start` calls come first and all
     `file_finish` calls last. `warn(message)` reports anything the user should know
@@ -81,6 +81,8 @@ _LABELS = {
     "check": "check translation",
     "write": "write files",
     "save": "save files",
+    "speakers": "find speakers",
+    "speech": "transcribe speakers",
 }
 
 

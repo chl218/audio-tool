@@ -150,6 +150,16 @@ def test_saved_summary(capsys):
     assert "3 file(s): 1 ok, 1 skipped, 1 failed. Total time 1m 05s." in out
 
 
+def test_speaker_stages_have_labels(capsys):
+    ui = Ui(quiet=False)
+    ui.file_start(Path("a.mp3"), 1, 1)
+    ui.stage(Path("a.mp3"), "speakers")
+    ui.stage(Path("a.mp3"), "speech")
+    ui.close()
+    err = capsys.readouterr().err
+    assert "done: find speakers" in err and "done: transcribe speakers" in err
+
+
 def test_save_stage_has_a_label(capsys):
     ui = Ui(quiet=False)
     ui.file_start(Path("a.mp3"), 1, 1)
