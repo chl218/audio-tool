@@ -79,6 +79,17 @@ MANIFESTS: dict[str, Manifest] = {
             "04573f0d-f3cf25b2.th": "f3cf25b222c4eed7cd49dd8b2c9597d50c18bd154090f7b919cfa5f93cf22c49",
         },
     ),
+    "nemotron-3-diarization": Manifest(
+        name="nemotron-3-diarization",
+        kind="hf",
+        source="nvidia/Nemotron-3-Diarization",
+        revision="52a432672732425e4c19765b9fec9b5810e6f4ba",
+        files={
+            "config.json": "dd795ec07ffa09acf18d231aa3fa8642aa5c521760953754e02559a7413b6873",
+            "processor_config.json": "91726746788a024a2f0f2f699a6c3667f0d74e6a0e9288fc44fe3018e23af68e",
+            "model.safetensors": "c074d86335b3b794f8fa5edc25594558f128bdb3914d27806a3a5a2e44963cb6",
+        },
+    ),
 }
 
 _CHUNK = 1024 * 1024

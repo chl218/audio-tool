@@ -85,11 +85,11 @@ def test_tool_help_lists_its_flags(tool, flags, capsys):
     assert [f for f in flags.split() if f not in out] == []
 
 
-@pytest.mark.parametrize("module", ["cli", "transcribe.cli", "translate.cli", "translate.pipeline", "decompose_video.cli", "decompose_video.pipeline", "decompose_audio.cli", "decompose_audio.pipeline"])
+@pytest.mark.parametrize("module", ["cli", "transcribe.cli", "translate.cli", "translate.pipeline", "decompose_video.cli", "decompose_video.pipeline", "decompose_audio.cli", "decompose_audio.pipeline", "decompose_speakers.diarize"])
 def test_importing_does_not_load_the_engines(module):
     code = (
         f"import sys, audio_tool.{module}; "
-        "heavy = [m for m in ('torch', 'faster_whisper', 'huggingface_hub', 'stable_whisper', 'demucs') if m in sys.modules]; "
+        "heavy = [m for m in ('torch', 'faster_whisper', 'huggingface_hub', 'stable_whisper', 'demucs', 'transformers') if m in sys.modules]; "
         "print(heavy); sys.exit(1 if heavy else 0)"
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)

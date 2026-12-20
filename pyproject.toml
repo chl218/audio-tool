@@ -23,6 +23,7 @@ dependencies = [
     "stable-ts>=2.19.1",
     "torch>=2.13.0,<2.14",
     "torchaudio>=2.11.0",
+    "transformers>=5.27.1",
     "unidic-lite>=1.0.8",
 ]
 
