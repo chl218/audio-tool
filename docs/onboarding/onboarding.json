@@ -2,7 +2,7 @@
  "meta": {
   "title": "audio-tool: onboarding guide",
   "repo": "audio-tool",
-  "commit": "b93e8f2c7880478beb60b9ecda06925c88451168cfc80976aaeee74e28c7aa90",
+  "commit": "8dd3a885b8901b6a1643184e38d99c4e8a364c2a6d162346b13de3072c6fee92",
   "generated": "2026-12-19",
   "specs": [
    "docs/superpowers/specs/2026-12-16-offline-subtitle-transcriber-design.md",
@@ -1798,6 +1798,10 @@
      {
       "symbol": "plan_cuts",
       "summary": "Selects the parts where one speaker talks alone. It uses no audio and no model."
+     },
+     {
+      "symbol": "join_voices",
+      "summary": "Makes speakers that the user calls one person into one voice."
      },
      {
       "symbol": "save_speakers",

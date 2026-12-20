@@ -1,6 +1,6 @@
 # audio-tool: onboarding guide
 
-> Generated 2026-12-19 from commit `b93e8f2c7880`. Sources: specs: `docs/superpowers/specs/2026-12-16-offline-subtitle-transcriber-design.md`, `docs/superpowers/specs/2026-12-18-audio-tool-split-design.md`, `docs/superpowers/specs/2026-12-18-decompose-tools-design.md`, `docs/superpowers/specs/2026-12-19-decompose-speakers-design.md`, `docs/technical-notes.md`, `docs/translation-quality.md`, `docs/file-names.md`, `docs/install.md`, `docs/resolve.md`; code; graphify output older than the code (graph f95d49fa, code b93e8f2c); used as a hint only.
+> Generated 2026-12-19 from commit `8dd3a885b890`. Sources: specs: `docs/superpowers/specs/2026-12-16-offline-subtitle-transcriber-design.md`, `docs/superpowers/specs/2026-12-18-audio-tool-split-design.md`, `docs/superpowers/specs/2026-12-18-decompose-tools-design.md`, `docs/superpowers/specs/2026-12-19-decompose-speakers-design.md`, `docs/technical-notes.md`, `docs/translation-quality.md`, `docs/file-names.md`, `docs/install.md`, `docs/resolve.md`; code; graphify output older than the code (graph f95d49fa, code 8dd3a885); used as a hint only.
 
 ## Contents
 
@@ -543,6 +543,7 @@ Splits a conversation into one audio file and one subtitle file per speaker.
 | `pipeline.run` | Runs the stages for each recording. |
 | `SpeakerFinder` | Holds the Nemotron model. Returns the turns of each speaker. |
 | `plan_cuts` | Selects the parts where one speaker talks alone. It uses no audio and no model. |
+| `join_voices` | Makes speakers that the user calls one person into one voice. |
 | `save_speakers` | Writes the WAV file of each speaker and the background. |
 
 **Change here when:** you change how the program finds speakers or cuts their audio.
