@@ -1,6 +1,6 @@
 # audio-tool: onboarding guide
 
-> Generated 2026-12-19 from commit `8dd3a885b890`. Sources: specs: `docs/superpowers/specs/2026-12-16-offline-subtitle-transcriber-design.md`, `docs/superpowers/specs/2026-12-18-audio-tool-split-design.md`, `docs/superpowers/specs/2026-12-18-decompose-tools-design.md`, `docs/superpowers/specs/2026-12-19-decompose-speakers-design.md`, `docs/technical-notes.md`, `docs/translation-quality.md`, `docs/file-names.md`, `docs/install.md`, `docs/resolve.md`; code; graphify output older than the code (graph f95d49fa, code 8dd3a885); used as a hint only.
+> Generated 2026-12-19 from commit `c7bf99aaa417`. Sources: specs: `docs/superpowers/specs/2026-12-16-offline-subtitle-transcriber-design.md`, `docs/superpowers/specs/2026-12-18-audio-tool-split-design.md`, `docs/superpowers/specs/2026-12-18-decompose-tools-design.md`, `docs/superpowers/specs/2026-12-19-decompose-speakers-design.md`, `docs/technical-notes.md`, `docs/translation-quality.md`, `docs/file-names.md`, `docs/install.md`, `docs/resolve.md`; code; graphify output older than the code (graph f95d49fa, code c7bf99aa); used as a hint only.
 
 ## Contents
 

@@ -2,7 +2,7 @@
  "meta": {
   "title": "audio-tool: onboarding guide",
   "repo": "audio-tool",
-  "commit": "8dd3a885b8901b6a1643184e38d99c4e8a364c2a6d162346b13de3072c6fee92",
+  "commit": "c7bf99aaa417529f8ed9779eda66a468041c6bcb7f2b87258c7ad7c92c5f7034",
   "generated": "2026-12-19",
   "specs": [
    "docs/superpowers/specs/2026-12-16-offline-subtitle-transcriber-design.md",
