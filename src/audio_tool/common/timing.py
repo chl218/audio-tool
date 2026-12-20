@@ -3,8 +3,7 @@
 Priority when they conflict: never late > gap > minimum duration > linger > lead.
 """
 
-from audio_tool.common.config import LEAD_S, LINGER_S, MIN_CAPTION_S
-from audio_tool.transcribe.config import MIN_GAP_S
+from audio_tool.common.config import LEAD_S, LINGER_S, MIN_CAPTION_S, MIN_GAP_S
 from audio_tool.common.models import Caption
 
 _FRAME_S = 1 / 24  # the shortest cue worth keeping a gap for

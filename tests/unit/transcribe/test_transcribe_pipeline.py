@@ -7,7 +7,7 @@ from audio_tool.common.audio import MediaError
 from audio_tool.common.config import LEAD_S, LINGER_S, MAX_CAPTION_MUSIC_S
 from audio_tool.common.models import Word, TrackKind
 from audio_tool.transcribe.pipeline import Engines, RunOptions, existing_outputs, run
-from audio_tool.transcribe.engine import AlignedLine
+from audio_tool.common.transcriber import AlignedLine
 
 
 def make_opts(**kw):
@@ -187,7 +187,8 @@ def test_music_job_transcribes_without_previous_text_conditioning(tmp_path):
 
 
 def test_low_confidence_threshold_depends_on_the_mode(tmp_path):
-    from audio_tool.transcribe.config import LOW_CONF_LOGPROB, LOW_CONF_LOGPROB_MUSIC
+    from audio_tool.common.config import LOW_CONF_LOGPROB
+    from audio_tool.transcribe.config import LOW_CONF_LOGPROB_MUSIC
 
     tr = FakeTranscriber([])
     Rig(transcriber=tr).run([media(tmp_path)], music=True)

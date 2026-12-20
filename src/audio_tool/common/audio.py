@@ -1,5 +1,6 @@
 """ffmpeg / ffprobe wrappers. Always argument lists, never a shell."""
 
+import math
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -7,6 +8,8 @@ from pathlib import Path
 
 
 _SHORT_S = 1.0  # audio this much shorter than recorded is worth a warning; encoders round by far less
+# Separated voices are a 32-bit stereo WAV, which holds 4 GB: 3 h 22 min 54 s.
+_LONGEST_S = (3 * 60 + 22) * 60.0
 
 
 class MediaError(Exception):
@@ -155,3 +158,25 @@ def extract_checked(
     if known is not None:
         report(known)
     return length, "may be damaged: ffmpeg reported errors while reading it" if errors else ""
+
+
+def _hours(minutes: int) -> str:
+    return f"{minutes // 60} h {minutes % 60} min"
+
+
+def refuse_if_too_long(media: Path, seconds: float | None) -> None:
+    """MediaError if the recording is longer than a separated-voices WAV can hold. None means unknown."""
+    if seconds is not None and seconds > _LONGEST_S:
+        raise MediaError(
+            f"{media.name}: {_hours(math.ceil(seconds / 60))} is too long; "
+            f"cut it into parts of at most {_hours(int(_LONGEST_S // 60))}"
+        )
+
+
+def turned_down(gain: float) -> str:
+    """The summary's note about a gain below 1.0, or ""."""
+    if gain >= 1.0:
+        return ""
+    db = -20 * math.log10(gain)
+    amount = f"{db:.1f} dB" if db >= 0.05 else "less than 0.1 dB"
+    return f"turned down {amount} to avoid clipping"

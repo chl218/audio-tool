@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from audio_tool.common.models import Word
-from audio_tool.transcribe.engine import AlignedLine, Transcript
+from audio_tool.common.transcriber import AlignedLine, Transcript
 from audio_tool.translate.ollama_client import OllamaUnavailable
 
 JA_WORDS = [

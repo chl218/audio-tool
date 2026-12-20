@@ -6,10 +6,10 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from audio_tool.transcribe.config import LOW_ALIGN_CONF, LOW_CONF_LOGPROB
+from audio_tool.common.config import LOW_ALIGN_CONF, LOW_CONF_LOGPROB
 from audio_tool.common.models import Word
 from audio_tool.common.text import normalize_for_match
-from audio_tool.transcribe.engine import (
+from audio_tool.common.transcriber import (
     AlignedLine,
     MonotonicProgress,
     detection_windows,
@@ -35,7 +35,7 @@ def _seg(start, end, words, text="", avg_logprob=-0.2):
 
 def test_import_is_cheap():
     code = (
-        "import sys, audio_tool.transcribe.engine; "
+        "import sys, audio_tool.common.transcriber; "
         "print(sorted(m for m in ('torch', 'faster_whisper', 'stable_whisper', 'ctranslate2')"
         " if m in sys.modules))"
     )

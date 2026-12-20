@@ -20,7 +20,7 @@ import pytest
 from audio_tool import cli
 from audio_tool.common.config import LEAD_S, LINGER_S
 from audio_tool.common.progress import Ui
-from audio_tool.transcribe.config import MAX_CAPTION_SPEECH_S
+from audio_tool.common.config import MAX_CAPTION_SPEECH_S
 
 pytestmark = [pytest.mark.e2e, pytest.mark.gpu, pytest.mark.ollama]
 

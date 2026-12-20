@@ -2,15 +2,17 @@
 
 from typing import Literal
 
-from audio_tool.common.config import MAX_CAPTION_MUSIC_S, MAX_CHARS_LATIN, MIN_CAPTION_S
-from audio_tool.common.text import is_latin_char, wrap_text
-from audio_tool.transcribe.config import (
+from audio_tool.common.config import (
+    MAX_CAPTION_MUSIC_S,
     MAX_CAPTION_SPEECH_S,
     MAX_CHARS_CJK,
+    MAX_CHARS_LATIN,
     MAX_LINES_NATIVE,
+    MIN_CAPTION_S,
     SPLIT_MIN_HEAD_S,
     SPLIT_MIN_TAIL_S,
 )
+from audio_tool.common.text import is_latin_char, wrap_text
 from audio_tool.common.models import Caption, Lang, Word
 
 PAUSE_BREAK_S = 0.6

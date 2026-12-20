@@ -25,12 +25,13 @@ from audio_tool.common.cli_support import (
     UsageError,
     eprint,
 )
+from audio_tool.common.config import DEFAULT_TIMELINE_START
 from audio_tool.common.preflight import SETUP_HINT, ffmpeg_problem, hinted, model_present
 from audio_tool.common.progress import Ui
 from audio_tool.common.separate import HTDEMUCS
 from audio_tool.common.sources import InputError, expand_inputs, find_sidecars
 from audio_tool.common.srt import parse_timeline_start
-from audio_tool.transcribe.config import DEFAULT_TIMELINE_START, DEFAULT_WHISPER
+from audio_tool.transcribe.config import DEFAULT_WHISPER
 
 _WHISPER_PREFIX = "whisper-"
 
@@ -83,7 +84,7 @@ def _build_engines(failures: list[Exception] | None = None):
     from audio_tool.transcribe.pipeline import Engines
 
     def transcriber():
-        from audio_tool.transcribe.engine import Transcriber
+        from audio_tool.common.transcriber import Transcriber
 
         return Transcriber()
 

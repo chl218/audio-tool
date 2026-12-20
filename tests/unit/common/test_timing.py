@@ -1,9 +1,9 @@
 import pytest
 
 from audio_tool.common.config import LEAD_S, MIN_CAPTION_S
-from audio_tool.transcribe.config import MAX_EARLY_S, MIN_GAP_S
+from audio_tool.common.config import MAX_EARLY_S, MIN_GAP_S
 from audio_tool.common.models import Caption
-from audio_tool.transcribe.timing import apply_timing_rules
+from audio_tool.common.timing import apply_timing_rules
 
 
 def cap(s, e, t="x"):

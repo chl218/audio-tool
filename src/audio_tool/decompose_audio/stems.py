@@ -10,9 +10,9 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
+from audio_tool.common.pcm import gain_for, to_pcm16
+
 _BLOCK = 44100 * 60  # samples read at a time
-_STEPS = 32768  # 16-bit steps in full volume
-_LOUDEST = (_STEPS - 1) / _STEPS
 
 
 def save_stems(
@@ -49,7 +49,7 @@ def save_stems(
                     on_progress((number * m.frames + done) / 2 / m.samplerate)
 
         peak = max((float(np.abs(stem).max()) for pair in read(0) for stem in pair), default=0.0)
-        gain = _LOUDEST / peak if peak > _LOUDEST else 1.0
+        gain = gain_for(peak)
         outs = [
             to and files.enter_context(
                 # The format is named because the path may end in .part.
@@ -60,5 +60,5 @@ def save_stems(
         for pair in read(1):
             for stem, out in zip(pair, outs):
                 if out is not None:
-                    out.write(np.clip(np.rint(stem * gain * _STEPS), -_STEPS, _STEPS - 1).astype("int16"))
+                    out.write(to_pcm16(stem, gain))
     return gain

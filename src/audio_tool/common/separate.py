@@ -13,7 +13,7 @@ import random
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from audio_tool.common import gpu, model_store
 from audio_tool.common.config import DEMUCS_SEED
@@ -29,6 +29,13 @@ _VOCALS = "vocals"
 _BLOCK_S = 300
 _CONTEXT_S = 10
 _READ_S = 60  # how much of the mix is read at a time
+
+
+class Separator(Protocol):
+    def separate(
+        self, wav44: Path, out_dir: Path, on_progress: Callable[[float], None] | None = None
+    ) -> Path: ...
+    def close(self) -> None: ...
 
 
 def blocks(length: int, block: int, context: int) -> list[tuple[int, int, int, int]]:

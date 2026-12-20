@@ -180,7 +180,7 @@ def test_a_song_that_is_too_long_fails_before_any_work(tmp_path, temp, monkeypat
 
 def test_an_unrecorded_length_is_checked_before_separating(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline.audio, "duration_if_known", lambda src: None)
-    monkeypatch.setattr(pipeline, "_LONGEST_S", 0.5)
+    monkeypatch.setattr(pipeline.audio, "_LONGEST_S", 0.5)
     model, ui = FakeModel(), FakeUi()
     [res] = _run([_song(tmp_path)], model, ui)
     assert res.status == "failed" and "too long" in res.message
@@ -188,7 +188,7 @@ def test_an_unrecorded_length_is_checked_before_separating(tmp_path, monkeypatch
 
 
 def test_a_song_at_the_limit_is_split_and_a_long_one_does_not_stop_the_batch(tmp_path, monkeypatch):
-    monkeypatch.setattr(pipeline, "_LONGEST_S", 1.0)
+    monkeypatch.setattr(pipeline.audio, "_LONGEST_S", 1.0)
     long = wav(tmp_path / "long.wav", sine(1.5, 0.5))
     results = _run([long, _song(tmp_path)], FakeModel())
     assert [r.status for r in results] == ["failed", "ok"]
@@ -196,4 +196,4 @@ def test_a_song_at_the_limit_is_split_and_a_long_one_does_not_stop_the_batch(tmp
 
 def test_the_longest_song_fits_in_a_wav():
     """The separated vocals are 32-bit stereo, and a WAV loses whatever is past 4 GB without an error."""
-    assert pipeline._LONGEST_S * 44100 * 2 * 4 < 2**32 - 1024
+    assert pipeline.audio._LONGEST_S * 44100 * 2 * 4 < 2**32 - 1024

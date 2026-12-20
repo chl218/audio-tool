@@ -1,8 +1,8 @@
 from audio_tool.common.config import MAX_CHARS_LATIN
-from audio_tool.transcribe.config import MAX_CHARS_CJK, MAX_LINES_NATIVE
+from audio_tool.common.config import MAX_CHARS_CJK, MAX_LINES_NATIVE
 from audio_tool.common.models import Word
 from audio_tool.common.text import wrap_text
-from audio_tool.transcribe.segment import build_captions, group_words, native_limits, split_at_onsets
+from audio_tool.common.segment import build_captions, group_words, native_limits, split_at_onsets
 
 
 def w(t, s, e):

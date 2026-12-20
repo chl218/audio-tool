@@ -12,7 +12,7 @@ SAMPLE = Path(__file__).resolve().parents[2] / "samples" / "Utada.Hikaru.-.First
 
 @pytest.fixture(scope="module")
 def transcriber():
-    from audio_tool.transcribe.engine import Transcriber
+    from audio_tool.common.transcriber import Transcriber
 
     t = Transcriber()
     yield t
@@ -38,7 +38,7 @@ def test_transcribe_sine_returns(transcriber, tmp_path):
 
 
 def test_align_returns_one_entry_per_line(transcriber, tmp_path):
-    from audio_tool.transcribe.engine import AlignedLine
+    from audio_tool.common.transcriber import AlignedLine
 
     wav = _sine(tmp_path / "sine.wav")
     out = transcriber.align(wav, ["hello there", "", "good morning"], "en")
@@ -73,7 +73,7 @@ def test_detect_language_skips_leading_instrumental(transcriber, tmp_path):
 def test_close_frees_vram(tmp_path):
     import torch
 
-    from audio_tool.transcribe.engine import Transcriber
+    from audio_tool.common.transcriber import Transcriber
 
     torch.cuda.init()
     free_before_load, _ = torch.cuda.mem_get_info()

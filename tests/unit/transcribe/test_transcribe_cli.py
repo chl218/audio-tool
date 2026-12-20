@@ -163,7 +163,7 @@ def test_model_failure_during_run_exits_2(env, monkeypatch, capsys):
         calls.append(1)
         raise model_store.ModelMissing("Run 'audio-tool setup' \u2014 whisper-large-v3 not found")
 
-    monkeypatch.setattr("audio_tool.transcribe.engine.Transcriber", missing)
+    monkeypatch.setattr("audio_tool.common.transcriber.Transcriber", missing)
 
     def run_two_files(inputs, opts, engines, ui):
         out = []

@@ -19,8 +19,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from audio_tool.common.config import MAX_CAPTION_MUSIC_S, MIN_CAPTION_S
-from audio_tool.transcribe.config import MIN_GAP_S
+from audio_tool.common.config import MAX_CAPTION_MUSIC_S, MIN_CAPTION_S, MIN_GAP_S
 from audio_tool.translate.config import TRANSLATION_FAILED
 from audio_tool.common.models import Caption
 

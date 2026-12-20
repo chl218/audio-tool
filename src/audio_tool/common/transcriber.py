@@ -18,8 +18,7 @@ from typing import Any
 
 from audio_tool.common.text import normalize_for_match
 from audio_tool.common import gpu, model_store
-from audio_tool.common.config import MAX_CAPTION_MUSIC_S
-from audio_tool.transcribe.config import LOW_ALIGN_CONF, LOW_CONF_LOGPROB
+from audio_tool.common.config import LOW_ALIGN_CONF, LOW_CONF_LOGPROB, MAX_CAPTION_MUSIC_S
 from audio_tool.common.models import LANGS, Lang, Word
 
 WHISPER_MODEL = "whisper-large-v3"

@@ -3,7 +3,14 @@ from subprocess import CompletedProcess
 
 import pytest
 
-from audio_tool.common.audio import MediaError, duration_if_known, extract_audio, probe_duration
+from audio_tool.common.audio import (
+    MediaError,
+    duration_if_known,
+    extract_audio,
+    probe_duration,
+    refuse_if_too_long,
+    turned_down,
+)
 
 
 def test_extract_audio_passes_path_as_single_arg(monkeypatch, tmp_path):
@@ -153,3 +160,21 @@ def test_duration_if_known(monkeypatch, tmp_path):
     _probe_by_entries(monkeypatch, b"", b"30.0\n")
     with pytest.raises(MediaError, match="a.mp4: no audio stream"):
         duration_if_known(tmp_path / "a.mp4")
+
+
+# ------------------------------------------------------------------ length limit and level
+
+
+def test_too_long_recordings_are_refused(tmp_path):
+    refuse_if_too_long(tmp_path / "a.mp3", None)
+    refuse_if_too_long(tmp_path / "a.mp3", 12120.0)
+    with pytest.raises(MediaError, match="a.mp3: 3 h 23 min is too long; cut it into parts of at most 3 h 22 min"):
+        refuse_if_too_long(tmp_path / "a.mp3", 12121.0)
+
+
+@pytest.mark.parametrize(
+    "gain, note",
+    [(1.0, ""), (0.5, "turned down 6.0 dB to avoid clipping"), (0.9999, "turned down less than 0.1 dB to avoid clipping")],
+)
+def test_turned_down_says_by_how_much(gain, note):
+    assert turned_down(gain) == note
