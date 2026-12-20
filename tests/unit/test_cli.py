@@ -8,7 +8,11 @@ from fakes import InstalledModels
 
 from audio_tool import cli
 from audio_tool.cli import main
-from audio_tool.common import model_store
+from audio_tool.common import gpu, model_store
+
+
+FOR_A_CARD = set(model_store.MANIFESTS) - {"whisper-large-v3-turbo"}
+FOR_NO_CARD = set(model_store.MANIFESTS) - {"whisper-large-v3"}
 
 
 @pytest.fixture
@@ -72,7 +76,7 @@ def test_top_help_lists_the_tools(argv, capsys):
                       "--lyric-marks --quiet"),
         ("decompose-audio", "--out --overwrite --quiet"),
         ("decompose-video", "--out --overwrite --quiet"),
-        ("setup", "--verify"),
+        ("setup", "--verify --whisper-model"),
     ],
 )  # fmt: skip
 def test_tool_help_lists_its_flags(tool, flags, capsys):
@@ -107,7 +111,7 @@ def test_setup_downloads_only_models_that_fail_verify(monkeypatch, env, capsys):
     monkeypatch.setattr(model_store, "verify", lambda name: verified.append(name) or (["x"] if name == "htdemucs" else []))
     assert cli.main(["setup"]) == 0
     assert downloaded == ["htdemucs"]
-    assert sorted(verified) == sorted(model_store.MANIFESTS)  # each model hashed once
+    assert sorted(verified) == sorted(FOR_A_CARD)  # each model hashed once
 
 
 def test_setup_on_a_good_store_downloads_nothing(monkeypatch, env):
@@ -115,7 +119,7 @@ def test_setup_on_a_good_store_downloads_nothing(monkeypatch, env):
     monkeypatch.setattr(model_store, "download", lambda name, progress=None: pytest.fail("no download"))
     monkeypatch.setattr(model_store, "verify", lambda name: verified.append(name) or [])
     assert cli.main(["setup"]) == 0
-    assert sorted(verified) == sorted(model_store.MANIFESTS)
+    assert sorted(verified) == sorted(FOR_A_CARD)
 
 
 def test_setup_verify_never_downloads(monkeypatch, env):
@@ -196,3 +200,43 @@ def test_hf_offline_set_for_setup_verify(env, monkeypatch):
     monkeypatch.setattr(model_store, "verify", lambda name: [])
     cli.main(["setup", "--verify"])
     assert os.environ["HF_HUB_OFFLINE"] == "1"
+
+
+# ------------------------------------------------------------------ which models setup gets
+
+
+@pytest.fixture
+def store(monkeypatch, env):
+    """An empty model store that remembers what was downloaded."""
+    downloaded = []
+    monkeypatch.setattr(model_store, "verify", lambda name: [] if name in downloaded else ["x"])
+    monkeypatch.setattr(model_store, "download", lambda name, progress=None: downloaded.append(name))
+    return downloaded
+
+
+@pytest.mark.parametrize("device, models", [("cuda", FOR_A_CARD), ("cpu", FOR_NO_CARD)])
+def test_setup_fetches_the_whisper_model_for_this_pc(monkeypatch, store, device, models):
+    monkeypatch.setattr(gpu, "pick_device", lambda: device)
+    assert main(["setup"]) == 0
+    assert sorted(store) == sorted(models)
+
+
+def test_setup_can_fetch_a_named_whisper_model(monkeypatch, store):
+    monkeypatch.setattr(gpu, "pick_device", lambda: "cpu")
+    assert main(["setup", "--whisper-model", "large-v3"]) == 0
+    assert sorted(store) == sorted(model_store.MANIFESTS)
+
+
+def test_setup_refuses_an_unknown_whisper_model(store, capsys):
+    assert main(["setup", "--whisper-model", "tiny"]) == 2
+    err = capsys.readouterr().err
+    assert "tiny" in err and "large-v3-turbo" in err and store == []
+
+
+def test_setup_verify_checks_the_same_models(monkeypatch, env, capsys):
+    monkeypatch.setattr(gpu, "pick_device", lambda: "cpu")
+    monkeypatch.setattr(model_store, "verify", lambda name: ["model.bin"] if name == "whisper-large-v3" else [])
+    assert main(["setup", "--verify"]) == 0
+    assert "large-v3:" not in capsys.readouterr().err
+    assert main(["setup", "--verify", "--whisper-model", "large-v3"]) == 2
+    assert "audio-tool setup --whisper-model large-v3" in capsys.readouterr().err

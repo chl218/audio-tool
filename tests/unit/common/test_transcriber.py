@@ -9,12 +9,14 @@ import pytest
 from audio_tool.common.config import LOW_ALIGN_CONF, LOW_CONF_LOGPROB
 from audio_tool.common.models import Word
 from audio_tool.common.text import normalize_for_match
+from audio_tool.common import model_store, transcriber
 from audio_tool.common.transcriber import (
     AlignedLine,
     MonotonicProgress,
     detection_windows,
     Transcriber,
     _read_wav,
+    default_whisper,
     fill_unplaced,
     lines_from_segments,
     low_conf_spans,
@@ -347,3 +349,32 @@ def test_song_threshold_is_tighter_than_speech():
     from audio_tool.transcribe.config import LOW_CONF_LOGPROB_MUSIC
 
     assert LOW_CONF_LOGPROB < LOW_CONF_LOGPROB_MUSIC < 0
+
+
+# ------------------------------------------------------------------ which model on which device
+
+
+def test_default_whisper():
+    assert default_whisper("cuda") == "whisper-large-v3"
+    assert default_whisper("cpu") == "whisper-large-v3-turbo"
+
+
+def test_the_transcriber_loads_the_named_model(monkeypatch, tmp_path):
+    import torch
+
+    loaded = []
+    monkeypatch.setattr(model_store, "ensure_present", lambda name: tmp_path / name)
+    fake = NS(load_faster_whisper=lambda path, **kw: loaded.append((path, kw)) or _FakeModel([]))
+    monkeypatch.setattr(transcriber, "_import_stable_whisper", lambda: fake)
+    Transcriber("whisper-large-v3-turbo", "cpu")
+    Transcriber("whisper-large-v3", "cuda")
+    Transcriber()
+    large = (str(tmp_path / "whisper-large-v3"), {"device": "cuda", "compute_type": "float16"})
+    assert loaded == [
+        (
+            str(tmp_path / "whisper-large-v3-turbo"),
+            {"device": "cpu", "compute_type": "int8", "cpu_threads": torch.get_num_threads()},
+        ),
+        large,
+        large,
+    ]

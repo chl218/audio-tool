@@ -6,6 +6,7 @@ import os
 import time
 from pathlib import Path
 
+from audio_tool.common import gpu
 from audio_tool.common.cli_support import (
     EXIT_FAILED,
     EXIT_INTERRUPTED,
@@ -58,7 +59,7 @@ def _inputs(files: list[str]) -> list[Path]:
 def _separator():
     from audio_tool.common.separate import VocalSeparator
 
-    return VocalSeparator(HTDEMUCS_FT_VOCALS)
+    return VocalSeparator(HTDEMUCS_FT_VOCALS, device=gpu.pick_device())
 
 
 def run(argv: list[str]) -> int:

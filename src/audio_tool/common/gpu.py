@@ -1,9 +1,13 @@
-"""CUDA DLL search path setup for Windows (pip-installed nvidia-* wheels, torch/lib)."""
+"""Whether to use an NVIDIA card, and the CUDA DLL search path on Windows (nvidia-* wheels, torch/lib)."""
 
 import os
 import site
 import sys
+from functools import lru_cache
 from pathlib import Path
+from typing import Literal
+
+type Device = Literal["cuda", "cpu"]
 
 _added: set[str] = set()
 
@@ -34,3 +38,15 @@ def ensure_cuda_dlls() -> None:
                 os.add_dll_directory(key)
                 os.environ["PATH"] = key + os.pathsep + os.environ.get("PATH", "")
                 _added.add(key)
+
+
+@lru_cache(maxsize=1)
+def pick_device() -> Device:
+    """The NVIDIA card if PyTorch can use one, else the processor. Loads torch, which takes seconds.
+
+    Call it as `gpu.pick_device()`, so tests can replace it in one place.
+    """
+    ensure_cuda_dlls()
+    import torch
+
+    return "cuda" if torch.cuda.is_available() else "cpu"

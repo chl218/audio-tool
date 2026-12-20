@@ -117,7 +117,7 @@ def _mix_stats(src: Any, block: int) -> tuple[float, float]:
 class VocalSeparator:
     """A Demucs model from the local model store; keeps only the vocals stem."""
 
-    def __init__(self, model: str = HTDEMUCS, device: str = "cuda"):
+    def __init__(self, model: str = HTDEMUCS, device: gpu.Device = "cuda"):
         folder = model_store.ensure_present(model)
         (checkpoint,) = model_store.MANIFESTS[model].files
         self._torch = _import_torch()

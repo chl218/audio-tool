@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from audio_tool.cli import main
-from audio_tool.common import model_store
+from audio_tool.common import gpu, model_store
 from audio_tool.common.models import TrackKind
 from audio_tool.common.progress import FileResult
 from audio_tool.transcribe import cli
@@ -209,3 +209,67 @@ def test_bad_timeline_start_is_usage_error(env, capsys, bad):
     assert run(env["media"], "--timeline-start", bad) == 2
     assert "--timeline-start" in capsys.readouterr().err
     assert env["runs"] == []
+
+
+# ------------------------------------------------------------------ with and without an NVIDIA card
+
+
+def _only_in_store(env, *names):
+    env["missing_models"].update(set(model_store.MANIFESTS) - set(names))
+
+
+def _built(env, monkeypatch):
+    """Build the engines of the last run with stand-ins: ([Transcriber arguments], [VocalSeparator arguments])."""
+    heard, split = [], []
+    monkeypatch.setattr("audio_tool.common.transcriber.Transcriber", lambda *a, **kw: heard.append((a, kw)))
+    monkeypatch.setattr("audio_tool.common.separate.VocalSeparator", lambda *a, **kw: split.append((a, kw)))
+    engines = env["runs"][-1][2]
+    engines.transcriber_factory()
+    engines.separator_factory()
+    return heard, split
+
+
+def test_without_a_card_transcribe_uses_turbo(env, monkeypatch):
+    monkeypatch.setattr(gpu, "pick_device", lambda: "cpu")
+    _only_in_store(env, "whisper-large-v3-turbo")
+    assert run(env["media"]) == 0
+    assert env["runs"][0][1].whisper_model == "large-v3-turbo"
+    assert _built(env, monkeypatch)[0] == [(("whisper-large-v3-turbo", "cpu"), {})]
+
+
+def test_with_a_card_transcribe_uses_large_v3(env, monkeypatch):
+    _only_in_store(env, "whisper-large-v3")
+    assert run(env["media"]) == 0
+    assert env["runs"][0][1].whisper_model == "large-v3"
+    assert _built(env, monkeypatch)[0] == [(("whisper-large-v3", "cuda"), {})]
+
+
+def test_a_named_model_wins_without_a_card(env, monkeypatch):
+    monkeypatch.setattr(gpu, "pick_device", lambda: "cpu")
+    _only_in_store(env, "whisper-large-v3")
+    assert run(env["media"], "--whisper-model", "large-v3") == 0
+    assert _built(env, monkeypatch)[0] == [(("whisper-large-v3", "cpu"), {})]
+
+
+def test_missing_named_model_says_how_to_get_it(env, monkeypatch, capsys):
+    monkeypatch.setattr(gpu, "pick_device", lambda: "cpu")
+    _only_in_store(env, "whisper-large-v3-turbo")
+    assert run(env["media"], "--whisper-model", "large-v3") == 2
+    assert "audio-tool setup --whisper-model large-v3" in capsys.readouterr().err
+    assert env["runs"] == []
+
+
+@pytest.mark.parametrize("device", ["cuda", "cpu"])
+def test_the_separator_gets_the_device(env, monkeypatch, device):
+    monkeypatch.setattr(gpu, "pick_device", lambda: device)
+    assert run(env["media"], "--music") == 0
+    assert _built(env, monkeypatch)[1] == [((), {"device": device})]
+
+
+def test_a_wrong_command_line_does_not_look_for_a_card(env, monkeypatch):
+    """Asking torch takes seconds, so help and mistakes must not wait for it."""
+    monkeypatch.setattr(gpu, "pick_device", lambda: pytest.fail("looked for a card"))
+    assert run("--help") == 0
+    assert run() == 2
+    assert run(env["media"], "--whisper-model", "tiny") == 2
+    assert run(env["media"], "--timeline-start", "soon") == 2

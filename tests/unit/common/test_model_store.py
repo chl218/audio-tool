@@ -1,11 +1,13 @@
 import hashlib
 import os
 import sys
+from types import SimpleNamespace as NS
 
 import httpx
 import pytest
 
 from audio_tool.common import gpu, model_store
+from audio_tool.common.gpu import pick_device  # the real one: conftest replaces gpu.pick_device
 from audio_tool.common.model_store import Manifest, ModelMissing
 
 
@@ -178,3 +180,27 @@ def test_the_vocals_model_is_pinned():
     assert (m.name, m.kind) == ("htdemucs_ft-vocals", "url")
     assert m.source == "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/04573f0d-f3cf25b2.th"
     assert m.files == {"04573f0d-f3cf25b2.th": "f3cf25b222c4eed7cd49dd8b2c9597d50c18bd154090f7b919cfa5f93cf22c49"}
+
+
+def test_turbo_is_pinned():
+    m = model_store.MANIFESTS["whisper-large-v3-turbo"]
+    assert (m.name, m.kind, m.source) == ("whisper-large-v3-turbo", "hf", "dropbox-dash/faster-whisper-large-v3-turbo")
+    assert m.revision == "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
+    assert m.files == {
+        "config.json": "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e",
+        "model.bin": "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da",
+        "preprocessor_config.json": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711",
+        "tokenizer.json": "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd",
+        "vocabulary.json": "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1",
+    }
+
+
+def test_pick_device_follows_torch(monkeypatch):
+    monkeypatch.setattr(gpu, "ensure_cuda_dlls", lambda: None)
+    seen = []
+    for available in (True, False):
+        monkeypatch.setitem(sys.modules, "torch", NS(cuda=NS(is_available=lambda found=available: found)))
+        pick_device.cache_clear()
+        seen.append(pick_device())
+    pick_device.cache_clear()
+    assert seen == ["cuda", "cpu"]

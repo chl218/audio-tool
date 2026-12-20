@@ -21,7 +21,8 @@ from audio_tool.common import gpu, model_store
 from audio_tool.common.config import LOW_ALIGN_CONF, LOW_CONF_LOGPROB, MAX_CAPTION_MUSIC_S
 from audio_tool.common.models import LANGS, Lang, Word
 
-WHISPER_MODEL = "whisper-large-v3"
+WHISPER_LARGE = "whisper-large-v3"
+WHISPER_TURBO = "whisper-large-v3-turbo"  # close to large-v3, and fast enough for a processor
 _SAMPLE_RATE = 16000
 _DETECT_SECONDS = 30
 _DETECT_WINDOWS = 5
@@ -267,15 +268,27 @@ def _import_stable_whisper():
     return stable_whisper
 
 
-class Transcriber:
-    """faster-whisper large-v3 (via stable-ts) loaded from the local model store."""
+def default_whisper(device: gpu.Device) -> str:
+    """The speech recognition model to use when the user names none."""
+    return WHISPER_LARGE if device == "cuda" else WHISPER_TURBO
 
-    def __init__(self, device: str = "cuda", compute_type: str = "float16"):
-        model_dir = model_store.ensure_present(WHISPER_MODEL)
+
+def _compute_options(device: gpu.Device) -> dict[str, Any]:
+    if device == "cuda":
+        return {"compute_type": "float16"}
+    import torch
+
+    # faster-whisper would use 4 threads, however many the processor has.
+    return {"compute_type": "int8", "cpu_threads": torch.get_num_threads()}
+
+
+class Transcriber:
+    """A faster-whisper model (via stable-ts) loaded from the local model store."""
+
+    def __init__(self, model: str = WHISPER_LARGE, device: gpu.Device = "cuda"):
+        model_dir = model_store.ensure_present(model)
         stable_whisper = _import_stable_whisper()
-        self._model = stable_whisper.load_faster_whisper(
-            str(model_dir), device=device, compute_type=compute_type
-        )
+        self._model = stable_whisper.load_faster_whisper(str(model_dir), device=device, **_compute_options(device))
 
     def _loaded(self):
         if self._model is None:

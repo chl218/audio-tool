@@ -11,7 +11,7 @@ import os
 import time
 from pathlib import Path
 
-from audio_tool.common import model_store
+from audio_tool.common import gpu
 from audio_tool.common.cli_support import (
     EXIT_FAILED,
     EXIT_INTERRUPTED,
@@ -26,14 +26,19 @@ from audio_tool.common.cli_support import (
     eprint,
 )
 from audio_tool.common.config import DEFAULT_TIMELINE_START
-from audio_tool.common.preflight import SETUP_HINT, ffmpeg_problem, hinted, model_present
+from audio_tool.common.preflight import (
+    WHISPER_PREFIX,
+    ffmpeg_problem,
+    hinted,
+    model_present,
+    named_whisper,
+    setup_hint,
+)
 from audio_tool.common.progress import Ui
 from audio_tool.common.separate import HTDEMUCS
 from audio_tool.common.sources import InputError, expand_inputs, find_sidecars
 from audio_tool.common.srt import parse_timeline_start
-from audio_tool.transcribe.config import DEFAULT_WHISPER
-
-_WHISPER_PREFIX = "whisper-"
+from audio_tool.common.transcriber import WHISPER_LARGE, default_whisper
 
 
 def build_parser() -> ToolParser:
@@ -58,7 +63,7 @@ def build_parser() -> ToolParser:
     g.add_argument("--realign", action="store_true", help="Re-time .lrc lyrics against the audio instead of using their times")
     g.add_argument("--no-romaji", action="store_true", help="Skip the romanized track")
     g.add_argument("--cantonese-style", metavar="STYLE", choices=["yale", "jyutping"], default="yale", help="Cantonese romanization")
-    g.add_argument("--whisper-model", metavar="NAME", default=DEFAULT_WHISPER, help="Speech recognition model")
+    g.add_argument("--whisper-model", metavar="NAME", help="Speech recognition model  [default: large-v3, or large-v3-turbo without an NVIDIA card]")
     g = p.add_argument_group(OUTPUT)
     g.add_argument("--out", metavar="DIR", help="Where to write  [default: next to each input]")
     g.add_argument("--overwrite", action="store_true", help="Replace existing tracks instead of skipping that input")
@@ -78,7 +83,9 @@ def _music_possible(args: argparse.Namespace, inputs: list[Path]) -> bool:
 # ------------------------------------------------------------------ engines
 
 
-def _build_engines(failures: list[Exception] | None = None):
+def _build_engines(
+    failures: list[Exception] | None = None, whisper: str = WHISPER_LARGE, device: gpu.Device = "cuda"
+):
     failures = [] if failures is None else failures
     from audio_tool.common import audio
     from audio_tool.transcribe.pipeline import Engines
@@ -86,12 +93,12 @@ def _build_engines(failures: list[Exception] | None = None):
     def transcriber():
         from audio_tool.common.transcriber import Transcriber
 
-        return Transcriber()
+        return Transcriber(whisper, device)
 
     def separator():
         from audio_tool.common.separate import VocalSeparator
 
-        return VocalSeparator()
+        return VocalSeparator(device=device)
 
     def energy(path: Path):
         from audio_tool.transcribe.energy import VocalEnergy
@@ -99,7 +106,7 @@ def _build_engines(failures: list[Exception] | None = None):
         return VocalEnergy(path)  # callable as (start, end) -> dBFS, and has onsets()
 
     return Engines(
-        transcriber_factory=hinted(transcriber, failures),
+        transcriber_factory=hinted(transcriber, failures, setup_hint(whisper, device)),
         separator_factory=hinted(separator, failures),
         energy_factory=energy,
         audio=audio,
@@ -130,10 +137,7 @@ def _inputs(args: argparse.Namespace) -> list[Path]:
 
 def run(argv: list[str]) -> int:
     args = build_parser().parse_intermixed_args(argv)
-    whisper = f"{_WHISPER_PREFIX}{args.whisper_model}"
-    if whisper not in model_store.MANIFESTS:
-        known = ", ".join(n.removeprefix(_WHISPER_PREFIX) for n in model_store.MANIFESTS if n.startswith(_WHISPER_PREFIX))
-        raise UsageError(f"unknown --whisper-model '{args.whisper_model}' (available: {known})")
+    named = named_whisper(args.whisper_model) if args.whisper_model is not None else None
     try:
         timeline_start = parse_timeline_start(args.timeline_start)
     except ValueError as e:
@@ -145,9 +149,11 @@ def run(argv: list[str]) -> int:
     if problem:
         eprint(f"error: {problem}")
         return EXIT_USAGE
+    device = gpu.pick_device()
+    whisper = named or default_whisper(device)
     for name in [whisper] + ([HTDEMUCS] if _music_possible(args, inputs) else []):
         if not model_present(name):
-            eprint(f"error: model '{name}' is missing; {SETUP_HINT}")
+            eprint(f"error: model '{name}' is missing; {setup_hint(name, device)}")
             return EXIT_USAGE
 
     from audio_tool.transcribe import pipeline
@@ -161,7 +167,7 @@ def run(argv: list[str]) -> int:
         cantonese_style=args.cantonese_style,
         out=Path(args.out) if args.out else None,
         no_romaji=args.no_romaji,
-        whisper_model=args.whisper_model,
+        whisper_model=whisper.removeprefix(WHISPER_PREFIX),
         overwrite=args.overwrite,
         quiet=args.quiet,
         timeline_start_s=timeline_start,
@@ -170,7 +176,7 @@ def run(argv: list[str]) -> int:
     started = time.monotonic()
     model_failures: list[Exception] = []
     try:
-        results = pipeline.run(inputs, opts, _build_engines(model_failures), ui)
+        results = pipeline.run(inputs, opts, _build_engines(model_failures, whisper, device), ui)
     except KeyboardInterrupt:
         ui.close()
         eprint("interrupted")

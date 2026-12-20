@@ -21,6 +21,7 @@ from audio_tool.common.cli_support import (
     UsageError,
     eprint,
 )
+from audio_tool.common.gpu import Device
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,7 @@ def _setup_parser() -> ToolParser:
     p = ToolParser(prog="audio-tool setup", description=f"{_SETUP[1]}.")
     g = p.add_argument_group("Options")
     g.add_argument("--verify", action="store_true", help="Re-check the downloaded files; download nothing")
+    g.add_argument("--whisper-model", metavar="NAME", help="Also get this speech recognition model")
     p.add_help_flag(g)
     return p
 
@@ -98,15 +100,26 @@ def _download_progress(name: str):
     return report
 
 
+def _models(device: Device, also: str | None) -> list[str]:
+    """What setup gets: every model, but of the Whisper ones only this PC's and the one the user named."""
+    from audio_tool.common.model_store import MANIFESTS
+    from audio_tool.common.preflight import WHISPER_PREFIX
+    from audio_tool.common.transcriber import default_whisper
+
+    wanted = {default_whisper(device), also}
+    return [name for name in MANIFESTS if not name.startswith(WHISPER_PREFIX) or name in wanted]
+
+
 def _setup(args: argparse.Namespace) -> int:
     import httpx
 
-    from audio_tool.common import model_store
-    from audio_tool.common.preflight import SETUP_HINT, ffmpeg_problem
+    from audio_tool.common import gpu, model_store
+    from audio_tool.common.preflight import ffmpeg_problem, named_whisper, setup_hint
     from audio_tool.translate.cli import has_model, ollama_client
     from audio_tool.translate.config import DEFAULT_LLM, DEFAULT_OLLAMA_URL
     from audio_tool.translate.ollama_client import OllamaUnavailable
 
+    also = named_whisper(args.whisper_model) if args.whisper_model is not None else None
     expected = (model_store.ModelCorrupt, model_store.ModelMissing, ValueError, httpx.HTTPError, OSError)
     problems = 0
     problem = ffmpeg_problem()
@@ -118,11 +131,12 @@ def _setup(args: argparse.Namespace) -> int:
 
     if args.verify:
         os.environ["HF_HUB_OFFLINE"] = "1"
-    for name in model_store.MANIFESTS:
+    device = gpu.pick_device()
+    for name in _models(device, also):
         try:
             bad = model_store.verify(name)  # hashes the model once
             if bad and args.verify:
-                eprint(f"error: {name}: missing or failed SHA-256: {', '.join(bad)}; {SETUP_HINT}")
+                eprint(f"error: {name}: missing or failed SHA-256: {', '.join(bad)}; {setup_hint(name, device)}")
                 problems += 1
             elif bad:
                 print(f"{name}: downloading (pinned revision, SHA-256 checked)...", flush=True)

@@ -3,7 +3,7 @@ import shutil
 import pytest
 
 from audio_tool.common import model_store
-from audio_tool.common.preflight import ffmpeg_problem, hinted, model_present
+from audio_tool.common.preflight import ffmpeg_problem, hinted, model_present, setup_hint
 
 
 def test_a_missing_model_is_remembered_and_not_hashed_again():
@@ -45,3 +45,26 @@ def test_presence_check_does_not_hash(monkeypatch, tmp_path):
     for rel in model_store.MANIFESTS["whisper-large-v3"].files:
         (folder / rel).write_bytes(b"x")
     assert model_present("whisper-large-v3") is True
+
+
+@pytest.mark.parametrize(
+    "model, device, command",
+    [
+        ("htdemucs", "cpu", "audio-tool setup"),
+        ("whisper-large-v3", "cuda", "audio-tool setup"),
+        ("whisper-large-v3-turbo", "cpu", "audio-tool setup"),
+        ("whisper-large-v3", "cpu", "audio-tool setup --whisper-model large-v3"),
+        ("whisper-large-v3-turbo", "cuda", "audio-tool setup --whisper-model large-v3-turbo"),
+    ],
+)
+def test_the_hint_is_a_command_that_fetches_the_model(model, device, command):
+    assert setup_hint(model, device) == f"run '{command}'"
+
+
+def test_a_damaged_named_model_also_gets_the_command_that_fetches_it():
+    def damaged():
+        raise model_store.ModelMissing("Run 'audio-tool setup' \u2014 whisper-large-v3 not found")
+
+    with pytest.raises(model_store.ModelMissing) as e:
+        hinted(damaged, [], setup_hint("whisper-large-v3", "cpu"))()
+    assert str(e.value) == "Run 'audio-tool setup --whisper-model large-v3' \u2014 whisper-large-v3 not found"

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from audio_tool.cli import main
-from audio_tool.common import model_store
+from audio_tool.common import gpu, model_store
 from audio_tool.common.progress import SavedResult
 from audio_tool.decompose_audio import pipeline
 
@@ -83,14 +83,16 @@ def test_missing_vocals_model_exits_2_before_any_work(env, capsys):
     assert env["calls"] == []
 
 
-def test_the_vocals_model_is_the_one_used(env, monkeypatch):
+@pytest.mark.parametrize("device", ["cuda", "cpu"])
+def test_the_separator_gets_the_vocals_model_and_the_device(env, monkeypatch, device):
     from audio_tool.common import separate
 
     made = []
-    monkeypatch.setattr(separate, "VocalSeparator", lambda model: made.append(model))
+    monkeypatch.setattr(gpu, "pick_device", lambda: device)
+    monkeypatch.setattr(separate, "VocalSeparator", lambda model, device: made.append((model, device)))
     run("song.mp3")
     env["separator"]()
-    assert made == [VOCALS_MODEL]
+    assert made == [(VOCALS_MODEL, device)]
 
 
 def test_a_corrupt_model_exits_2(env, monkeypatch, capsys):

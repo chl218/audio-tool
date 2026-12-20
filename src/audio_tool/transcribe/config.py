@@ -1,7 +1,5 @@
 """Constants of the transcribe tool."""
 
-DEFAULT_WHISPER = "large-v3"
-
 SILENCE_DB = -45.0
 
 # Song mode splits a caption where the vocals stem goes quiet and the voice comes
