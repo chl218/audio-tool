@@ -11,6 +11,7 @@ from audio_tool.common.audio import (
     refuse_if_too_long,
     turned_down,
 )
+from audio_tool.common.sources import MEDIA_EXTS, VIDEO_EXTS
 
 
 def test_extract_audio_passes_path_as_single_arg(monkeypatch, tmp_path):
@@ -147,6 +148,51 @@ def test_extract_keeps_rate_and_channels_when_none(tmp_path, on_progress):
     src = _tone(tmp_path / "a.flac", 1, rate=48000, channels=1)
     info = sf.info(str(extract_audio(src, tmp_path / "o.wav", None, None, on_progress)))
     assert (info.samplerate, info.channels, info.subtype) == (48000, 1, "PCM_16")
+
+
+# ------------------------------------------------------------------ files that point at other files
+
+
+def _playlist(path, kind):
+    """A playlist that plays the segments beside it. ffmpeg knows it by its content, whatever its name."""
+    args = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=2", "-c:a", "aac", "-f", kind, path.name]
+    subprocess.run(args, check=True, cwd=path.parent)
+    return path
+
+
+@pytest.mark.parametrize("name, kind", [("song.mp3", "dash"), ("song.m3u8", "hls")])
+@pytest.mark.parametrize(
+    "read",
+    [
+        duration_if_known,
+        lambda src: extract_audio(src, src.with_name("o.wav"), 16000, 1),
+        lambda src: extract_audio(src, src.with_name("o.wav"), 16000, 1, lambda s: None),
+    ],
+    ids=["ffprobe", "ffmpeg", "ffmpeg with progress"],
+)
+def test_playlists_are_refused(tmp_path, name, kind, read):
+    # One could name a network share, and Windows would sign in to it as the user.
+    src = _playlist(tmp_path / name, kind)
+    with pytest.raises(MediaError, match=f"^{name}: not an audio or video format this tool reads$"):
+        read(src)
+
+
+def _media(path):
+    if path.suffix in VIDEO_EXTS:
+        video = ["-f", "lavfi", "-i", "testsrc=d=1:s=720x576:r=25"]
+        codec = ["-c:v", "libvpx"] if path.suffix == ".webm" else ["-c:v", "mpeg2video"]
+    else:
+        video, codec = [], []
+    sound = ["-f", "lavfi", "-i", "sine=r=48000:d=1"]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *video, *sound, *codec, "-ac", "2", str(path)], check=True)
+    return path
+
+
+@pytest.mark.parametrize("ext", sorted(MEDIA_EXTS | {".aiff", ".ts", ".caf", ".ac3"}))
+def test_every_media_format_is_still_read(tmp_path, ext):
+    src = _media(tmp_path / f"a{ext}")
+    duration_if_known(src)
+    assert extract_audio(src, tmp_path / "o.wav", 16000, 1).stat().st_size > 16000
 
 
 # ------------------------------------------------------------------ length that may be missing

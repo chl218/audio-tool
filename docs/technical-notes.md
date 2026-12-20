@@ -5,6 +5,13 @@ The tools share no state. Files on disk are the only thing passed from one to th
 For speech, `transcribe` uses voice activity detection (VAD) to find the spoken parts. For songs it works on
 the vocals that Demucs isolates, and a guard drops text that Whisper reports over silence.
 
+## Media formats
+
+ffmpeg goes by a file's content, not its name. A playlist named `song.mp3` could make it open another file or a
+network share, and Windows signs in to a share as the user. So `common/audio.py` gives ffmpeg and ffprobe a list of
+the formats they may read. The list leaves out every format that names other files (`dash`, `hls`, `concat`, `imf`, `sdp`).
+A file in a format not on the list is refused.
+
 ## Romanization libraries
 
 - **Chinese:**

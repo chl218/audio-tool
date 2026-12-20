@@ -11,6 +11,14 @@ _SHORT_S = 1.0  # audio this much shorter than recorded is worth a warning; enco
 # Separated voices are a 32-bit stereo WAV, which holds 4 GB: 3 h 22 min 54 s.
 _LONGEST_S = (3 * 60 + 22) * 60.0
 
+# The only formats ffmpeg may read. It goes by a file's content, not its name, so without this a
+# playlist named song.mp3 could make it open any file or network share, and Windows signs in to a
+# share as the user. Never add a format that names other files: dash, hls, concat, imf, sdp.
+_FORMATS = (
+    "-format_whitelist",
+    "mov,matroska,avi,mxf,mp3,wav,w64,flac,aac,ogg,asf,mpegts,mpeg,aiff,caf,ac3,eac3,loas,amr,flv",
+)
+
 
 class MediaError(Exception):
     """A media file could not be read or converted."""
@@ -20,9 +28,15 @@ def _tail(data: bytes | None) -> str:
     return (data or b"").decode("utf-8", "replace").strip()[-300:]
 
 
+def _failure(src: Path, program: str, stderr: bytes) -> MediaError:
+    if b"Format not on whitelist" in stderr:
+        return MediaError(f"{src.name}: not an audio or video format this tool reads")
+    return MediaError(f"{src.name}: {program} failed: {_tail(stderr)}")
+
+
 def _ffprobe(src: Path, entries: str, *select: str) -> str:
     args = [
-        "ffprobe", "-v", "error", *select, "-show_entries", entries,
+        "ffprobe", "-v", "error", *_FORMATS, *select, "-show_entries", entries,
         "-of", "default=noprint_wrappers=1:nokey=1", str(src),
     ]  # fmt: skip
     try:
@@ -30,7 +44,7 @@ def _ffprobe(src: Path, entries: str, *select: str) -> str:
     except OSError as e:
         raise MediaError(f"{src.name}: cannot run ffprobe ({e})") from e
     if proc.returncode != 0:
-        raise MediaError(f"{src.name}: ffprobe failed: {_tail(proc.stderr)}")
+        raise _failure(src, "ffprobe", proc.stderr)
     return proc.stdout.decode("utf-8", "replace").strip()
 
 
@@ -94,7 +108,7 @@ def _decode(
     shape += [] if rate is None else ["-ar", str(rate)]
     args = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-        "-i", str(src), "-map", "0:a:0", "-vn",
+        *_FORMATS, "-i", str(src), "-map", "0:a:0", "-vn",
         *shape, "-c:a", codec,
         "-f", "wav", "-rf64", "auto", str(dst),  # named here, as dst may be a .part; RF64 once past 4 GB
     ]  # fmt: skip
@@ -107,7 +121,7 @@ def _decode(
     except OSError as e:
         raise MediaError(f"{src.name}: cannot run ffmpeg ({e})") from e
     if code != 0:
-        raise MediaError(f"{src.name}: ffmpeg failed: {_tail(err)}")
+        raise _failure(src, "ffmpeg", err)
     return _tail(err)
 
 
