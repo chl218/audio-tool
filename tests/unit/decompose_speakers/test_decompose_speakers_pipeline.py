@@ -152,8 +152,29 @@ def test_speakers_are_found_in_the_original(talk):
 def test_each_speaker_is_transcribed_from_its_own_file(talk):
     transcriber = Transcriber(lang="ko")
     _run(talk, transcriber=transcriber)
-    assert transcriber.calls == [("ko", True, 0.4, 3.1), ("ko", True, 3.4, 6.1)]
+    assert transcriber.calls == [("ko", True, 0.0, 2.7), ("ko", True, 0.0, 2.7)]  # only the part with their talk
     assert transcriber.detected == [pytest.approx(0.5, abs=0.02)]  # once, in the whole recording
+
+
+def test_talk_after_a_long_pause_is_transcribed_on_its_own(tmp_path, talk):
+    """Whisper puts the first word after a long pause at the end of the sentence before it."""
+    transcriber = Transcriber()
+    _run(talk, finder=Finder([Turn(0.5, 2.0, 0), Turn(5.0, 7.5, 0)]), transcriber=transcriber)
+    assert [(a, b) for _, _, a, b in transcriber.calls] == [(0.0, 1.7), (0.0, 2.7)]
+    assert texts(tmp_path / "talk.speaker1.en.srt") == ["words1", "words2"]
+    first, second = timing_lines(tmp_path / "talk.speaker1.en.srt")
+    assert first.startswith("00:00:00,3") and second.startswith("00:00:04,8")
+
+
+def test_talk_after_a_short_pause_stays_together(talk):
+    transcriber = Transcriber()
+    _run(talk, finder=Finder([Turn(0.5, 2.0, 0), Turn(3.0, 5.5, 0)]), transcriber=transcriber)
+    assert [(a, b) for _, _, a, b in transcriber.calls] == [(0.0, 5.2)]
+
+
+def test_a_part_without_words_does_not_lose_the_others(tmp_path, talk):
+    [res] = _run(talk, finder=Finder([Turn(0.5, 2.0, 0), Turn(5.0, 7.5, 0)]), transcriber=Transcriber(silent=[1]))
+    assert texts(tmp_path / "talk.speaker1.en.srt") == ["words2"] and "no words" not in res.message
 
 
 def test_lang_skips_detection(tmp_path, talk):

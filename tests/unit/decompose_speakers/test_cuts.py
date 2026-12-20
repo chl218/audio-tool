@@ -1,6 +1,6 @@
 import pytest
 
-from audio_tool.decompose_speakers.cuts import Cuts, join_voices, plan_cuts
+from audio_tool.decompose_speakers.cuts import Cuts, join_voices, nearby, plan_cuts
 from audio_tool.decompose_speakers.diarize import Turn as T
 
 
@@ -105,3 +105,8 @@ def test_voices_of_one_person_do_not_silence_each_other():
 def test_a_number_that_was_not_found():
     with pytest.raises(ValueError, match="no speaker 4 to join; 3 were found"):
         join_voices(VOICES, 20.0, [{1, 4}])
+
+
+def test_nearby_spans_are_grouped():
+    assert nearby([(0, 2), (3, 4), (5.5, 6), (8, 9)], 1.5) == [(0, 4), (5.5, 6), (8, 9)]
+    assert nearby([], 1.5) == []

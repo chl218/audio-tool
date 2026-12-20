@@ -80,6 +80,17 @@ def _joined(spans: list[Span]) -> list[Span]:
     return out
 
 
+def nearby(spans: list[Span], pause_s: float) -> list[Span]:
+    """Spans with less than `pause_s` between them become one, pauses included."""
+    out: list[Span] = []
+    for start, end in spans:
+        if out and start - out[-1][1] < pause_s:
+            out[-1] = (out[-1][0], end)
+        else:
+            out.append((start, end))
+    return out
+
+
 def _speakers(pieces: list[_Piece]) -> tuple[list[int], dict[int, float]]:
     """The voices that count as speakers, in the order they first speak, and how long each voice talks alone."""
     talk: defaultdict[int, float] = defaultdict(float)

@@ -44,8 +44,7 @@ talk.mp3   4 speakers: 1 (0:06)  2 (1:36)  3 (1:48)  4 (0:05); joined 2+5 and 3+
 - **Listen to the files first.** Similar voices can be confused, and the tool cannot tell when that happens. In quick
   exchanges a word or two can land with the wrong person.
 - Use `--timeline-start 0`. By default every subtitle time starts at `01:00:00`, for a DaVinci Resolve timeline.
-- **Check the subtitles too.** When someone stops and speaks again much later, the first word of the later turn can
-  appear at the end of the earlier one.
+- **Check the subtitles too.** Very short turns and film scenes are the likeliest to have wrong words.
 - Check whether one person came out as two speakers, and join them as shown above.
 - Laughter and breathing may land with a speaker or be left out.
 - No licence was found for the trained model that separates the voices. Check before using the output commercially. See
@@ -63,9 +62,10 @@ talk.mp3   4 speakers: 1 (0:06)  2 (1:36)  3 (1:48)  4 (0:05); joined 2+5 and 3+
 ## Speed and length
 
 - With an NVIDIA card (RTX 4090 Laptop), a 5-minute recording takes about 45 seconds.
-- Without one, the tool uses the processor and the smaller speech model Whisper large-v3-turbo. Expect about two and a
-  half times the recording's length on a laptop (estimated for an Intel i7-1355U). The same 5 minutes took just under 4 minutes
-  on an Intel i9-14900HX.
+- Without one, the tool uses the processor and the smaller speech model Whisper large-v3-turbo. On an
+  Intel i9-14900HX an 8½-minute interview took about as long as it lasts, and 5 minutes with many short film scenes took
+  8 minutes: every short turn costs extra. Expect three to five times the recording's length on an Intel i7-1355U (an
+  estimate).
 - Recordings over 3 h 22 min are refused. Nothing longer than 29 minutes was tested. Finding the speakers needs more
   memory the longer the recording is: 2.4 GB for 29 minutes, and at that rate about 12 GB for the longest. Accuracy
   may drop on very long recordings, and with loud noise or strong echo.

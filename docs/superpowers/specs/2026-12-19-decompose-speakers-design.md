@@ -114,6 +114,9 @@ main speakers.
 
 - One subtitle file per speaker, in the original script: `talk.speaker1.<lang>.srt`.
 - Each is made from that speaker's own file, so the text matches the audio beside it (my call).
+- Talk after a pause of 1.5 s or more is transcribed on its own (decided by the user after trying it). In one go, Whisper
+  often put the first word after a long silence at the end of the sentence before it: at 11 of 33 pauses in the first test
+  recording and 7 of 23 in the second. Transcribed in parts, none were left.
 - It uses the speech settings and caption rules of `transcribe`. With an NVIDIA card the model is Whisper large-v3, as in
   `transcribe`; without one it is turbo.
 - The language is detected once for the whole recording, because one speaker may say too little to judge by.
@@ -166,8 +169,9 @@ while a media file named `talk` is beside them. Naming one directly always works
 ## With and without an NVIDIA card
 
 - The tool uses an NVIDIA card if there is one, otherwise the processor. The summary says which (my call).
-- On the processor, expect about two and a half times the recording's length: 12 minutes for the test recording. The
-  README says so.
+- On the processor, expect three to five times the recording's length on the user's i7-1355U. That is an estimate: the 12
+  minutes first expected for the test recording, doubled, because transcribing in parts doubled its time on an i9-14900HX
+  (3 min 48 s to 7 min 46 s). On an NVIDIA card it made no difference. The README says so.
 - The shared separation and speech code gets the same choice, so `transcribe` and `decompose-audio` also run on PCs
   without a card, where `transcribe` uses turbo unless `--whisper-model` names another. With a card nothing changes (my call).
 

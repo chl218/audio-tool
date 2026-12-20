@@ -64,3 +64,5 @@ def test_every_speaker_gets_files_and_nobody_shares_a_moment(tmp_path):
         assert sound.sum(axis=0).max() <= 1
         heard |= sound.any(axis=1)
     assert heard.all()
+    # Transcribed in one go, "My" came out 28 seconds early, at the end of the turn before.
+    assert "my name is joel" in " ".join(subtitles[4].read_text(encoding="utf-8").split()).lower()

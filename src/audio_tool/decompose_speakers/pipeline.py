@@ -2,7 +2,7 @@
 
 Stages for one recording: audio (decode it into a temporary folder), speakers (who speaks when, in
 the recording as it is), separate (voices from everything else), save (cut the voices into a file per
-speaker), speech (transcribe each of those files). Speakers come before separating, so a recording
+speaker), speech (transcribe each of those files, part by part). Speakers come before separating, so a recording
 without speech fails in seconds. The models come in through `Engines`, so tests use stand-ins.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import tempfile
 from collections.abc import Callable, Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -24,12 +24,15 @@ from audio_tool.common.srt import write_srt
 from audio_tool.common.text import normalize_native, wrap_text
 from audio_tool.common.timing import apply_timing_rules
 from audio_tool.common.transcriber import Transcript
-from audio_tool.decompose_speakers.cuts import MIN_TALK_S, Cuts, join_voices, plan_cuts
+from audio_tool.decompose_speakers.cuts import MIN_TALK_S, Cuts, Span, join_voices, nearby, plan_cuts
 from audio_tool.decompose_speakers.diarize import MAX_SPEAKERS, Turn
 from audio_tool.decompose_speakers.stems import save_speakers
 
 _RATE = 44100  # what the separator works at
 _SPEECH_RATE = 16000  # what the other two models work at
+# Talk after a pause this long is transcribed on its own. Over a longer silence Whisper often puts the first
+# word of the new sentence at the end of the one before.
+_PAUSE_S = 1.5
 
 
 class FinderLike(Protocol):
@@ -108,6 +111,24 @@ def _no_words_note(numbers: list[int]) -> str:
 # ------------------------------------------------------------------ the work
 
 
+def _words(
+    transcriber: TranscriberLike, voice16: Path, spans: list[Span], lang: Lang, on_progress: Callable[[float], None]
+) -> list[Word]:
+    """What one speaker says, with times in the whole recording. `on_progress` gets the seconds of it done."""
+    import soundfile as sf
+
+    words: list[Word] = []
+    part = voice16.with_name("part16.wav")
+    for start, end in nearby(spans, _PAUSE_S):
+        first = round(start * _SPEECH_RATE)
+        pcm, _ = sf.read(str(voice16), start=first, stop=round(end * _SPEECH_RATE), dtype="int16")
+        sf.write(str(part), pcm, _SPEECH_RATE, subtype="PCM_16")
+        at = first / _SPEECH_RATE
+        found = transcriber.transcribe(part, lang, True, lambda done, at=at: on_progress(at + done)).words
+        words += [replace(w, start=w.start + at, end=w.end + at) for w in found]
+    return words
+
+
 def _captions(words: list[Word], lang: Lang) -> list[Caption]:
     """Subtitles as `transcribe` makes them for speech."""
     limits = native_limits(lang)
@@ -167,10 +188,11 @@ def run(inputs: list[Path], opts: Options, engines: Engines, ui: UiLike) -> list
             # One speaker may say too little to tell the language by, so the whole recording decides.
             lang = opts.lang or transcriber.detect_language(mix16)
             wordless = []
-            for number, file in enumerate(files, start=1):
+            for number, (speaker, file) in enumerate(zip(cuts.speakers, files), start=1):
                 on_progress = report(number - 1, len(files))
                 voice16 = audio.extract_audio(file, Path(tmp) / "voice16.wav", _SPEECH_RATE, 1)
-                captions = _captions(transcriber.transcribe(voice16, lang, True, on_progress).words, lang)
+                captions = _captions(_words(transcriber, voice16, speaker.spans, lang, on_progress), lang)
+                on_progress(length)
                 if captions:
                     write_srt(folder / _speaker_srt(media, number, lang), captions, opts.timeline_start_s)
                 else:
